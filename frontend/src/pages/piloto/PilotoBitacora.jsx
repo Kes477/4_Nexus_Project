@@ -1,20 +1,16 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { 
-  Search, X, Download, Calendar, MapPin, Target, Plane, 
-  CheckCircle, Clock, FileText, History, Send, ThumbsDown, Ban, User
-} from 'lucide-react';
-
+import { Search, X, Download, FileText } from 'lucide-react';
 import { Button, Badge, SectionHeading, Alert, Loader, Tabs } from '../../components/ui';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
 const ESTADOS = {
-  PENDIENTE: { label: 'Pendiente', color: 'warning', icon: Clock },
-  ACEPTADA: { label: 'Aceptada', color: 'info', icon: Send },
-  EN_CURSO: { label: 'En curso', color: 'primary', icon: Clock },
-  COMPLETADA: { label: 'Completada', color: 'success', icon: CheckCircle },
-  RECHAZADA: { label: 'Rechazada', color: 'danger', icon: ThumbsDown },
-  CANCELADA: { label: 'Cancelada', color: 'dark', icon: Ban },
+  PENDIENTE: { label: 'Pendiente', color: 'warning' },
+  ACEPTADA: { label: 'Aceptada', color: 'info' },
+  EN_CURSO: { label: 'En curso', color: 'primary' },
+  COMPLETADA: { label: 'Completada', color: 'success' },
+  RECHAZADA: { label: 'Rechazada', color: 'danger' },
+  CANCELADA: { label: 'Cancelada', color: 'dark' },
 };
 
 const FILTROS = [
@@ -132,6 +128,33 @@ export default function PilotoBitacora() {
     });
   }, [vuelos, busqueda, filtroActivo]);
 
+  const conteosTabs = useMemo(() => {
+    const term = busqueda.trim().toLowerCase();
+    const base = vuelos.filter((v) => {
+      if (!term) return true;
+      const haystack = [v.codigo, v.ubicacion, v.cliente, v.servicio, v.dron]
+        .filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(term);
+    });
+    const result = {};
+    for (const f of FILTROS) {
+      const estados = FILTRO_A_ESTADOS[f.id];
+      result[f.id] = estados
+        ? base.filter(v => estados.includes(v.estado)).length
+        : base.length;
+    }
+    return result;
+  }, [vuelos, busqueda]);
+
+  const tabLabels = useMemo(
+    () =>
+      FILTROS.map((f) => {
+        const c = conteosTabs[f.id] || 0;
+        return c > 0 ? `${f.label} (${c})` : f.label;
+      }),
+    [conteosTabs]
+  );
+
   const limpiarBusqueda = () => {
     setBusqueda('');
     if (searchInputRef.current) searchInputRef.current.focus();
@@ -149,7 +172,7 @@ export default function PilotoBitacora() {
   };
 
   const formatearDuracion = (horas) => {
-    if (horas == null || isNaN(horas)) return '—';
+    if (horas == null || isNaN(horas)) return null;
     const h = Math.floor(horas);
     const m = Math.round((horas - h) * 60);
     if (h === 0) return `${m} min`;
@@ -240,7 +263,6 @@ export default function PilotoBitacora() {
     }}>
       <div className="section-container" style={{ maxWidth: '1300px', margin: '0 auto' }}>
         
-        {/* Cabecera Principal */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '20px', marginBottom: '30px' }}>
           <SectionHeading 
             title="Bitácora de Vuelos"
@@ -265,13 +287,11 @@ export default function PilotoBitacora() {
           </Button>
         </div>
 
-        {/* Alertas */}
         <div style={{ marginBottom: '20px' }}>
           {errorMsg && <Alert type="danger" title="Atención" message={errorMsg} onClose={() => setErrorMsg(null)} />}
           {successMsg && <Alert type="success" title="Listo" message={successMsg} onClose={() => setSuccessMsg(null)} />}
         </div>
 
-        {/* Barra de Búsqueda y Filtros */}
         <div style={{ ...cardStyle, padding: '20px', marginBottom: '20px' }}>
           <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '20px' }}>
             <div style={{ position: 'relative', flex: '1 1 320px', minWidth: '240px' }}>
@@ -315,17 +335,15 @@ export default function PilotoBitacora() {
             </div>
           </div>
 
-          {/* Tabs sin el texto "Filtrar:" */}
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
             <Tabs 
-              tabs={FILTROS.map(f => f.label)} 
+              tabs={tabLabels} 
               activeTab={tabIndex !== -1 ? tabIndex : 0} 
               onChange={(index) => setFiltroActivo(FILTROS[index].id)} 
             />
           </div>
         </div>
 
-        {/* Tabla de Datos */}
         <div style={{ ...cardStyle, overflow: 'hidden' }}>
           {loading ? (
             <Loader text="Cargando bitácora de vuelos..." />
@@ -370,7 +388,11 @@ export default function PilotoBitacora() {
                 </thead>
                 <tbody>
                   {vuelosFiltrados.map((v) => {
-                    const estadoInfo = ESTADOS[v.estado] || { label: v.estado, color: 'dark', icon: Clock };
+                    const estadoInfo = ESTADOS[v.estado] || { label: v.estado, color: 'dark' };
+                    const duracionFormateada = formatearDuracion(v.duracion);
+                    const metricasTexto = duracionFormateada && v.area
+                      ? `${duracionFormateada} (${v.area})`
+                      : (duracionFormateada || v.area || null);
                     return (
                       <tr 
                         key={v.id} 
@@ -380,36 +402,30 @@ export default function PilotoBitacora() {
                       >
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '800', fontSize: '14px', color: 'var(--color-primary)' }}>{v.codigo}</div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-light)', marginTop: '4px' }}>
-                            <Calendar size={13} /> {formatearFecha(v.fecha)}
+                          <div style={{ fontSize: '12px', color: 'var(--text-light)', marginTop: '4px' }}>
+                            {formatearFecha(v.fecha)}
                           </div>
                         </td>
                         
                         <td style={tdStyle}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600', fontSize: '13px' }}>
-                            <MapPin size={14} color="var(--color-primary)" /> {v.ubicacion}
-                          </div>
+                          <div style={{ fontWeight: '600', fontSize: '13px' }}>{v.ubicacion}</div>
                         </td>
 
                         <td style={tdStyle}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600', fontSize: '13px' }}>
-                            <User size={14} color="var(--color-primary)" /> {v.cliente}
-                          </div>
+                          <div style={{ fontWeight: '600', fontSize: '13px' }}>{v.cliente}</div>
                         </td>
                         
                         <td style={tdStyle}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700', fontSize: '13px' }}>
-                            <Target size={14} color="var(--color-primary)" /> {v.servicio}
-                          </div>
+                          <div style={{ fontWeight: '700', fontSize: '13px' }}>{v.servicio}</div>
                         </td>
                         
                         <td style={tdStyle}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600', fontSize: '13px' }}>
-                            <Plane size={14} color="var(--color-primary)" /> {v.dron}
-                          </div>
-                          <div style={{ fontSize: '12px', color: 'var(--text-light)', marginTop: '4px', paddingLeft: '20px' }}>
-                            {formatearDuracion(v.duracion)}{v.area ? ` · ${v.area}` : ''}
-                          </div>
+                          <div style={{ fontWeight: '600', fontSize: '13px' }}>{v.dron}</div>
+                          {metricasTexto && (
+                            <div style={{ fontSize: '12px', color: 'var(--text-light)', marginTop: '4px' }}>
+                              {metricasTexto}
+                            </div>
+                          )}
                         </td>
                         
                         <td style={tdStyle}>
@@ -423,7 +439,6 @@ export default function PilotoBitacora() {
             </div>
           )}
 
-          {/* Footer de la Tabla */}
           <div style={{
             padding: '16px 20px',
             borderTop: '1px solid var(--light-gray)',

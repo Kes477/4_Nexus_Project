@@ -1,528 +1,468 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Users, ChevronRight, UserCheck, Wrench, TrendingUp, Battery, Droplet, Wind, RotateCcw, BarChart3, MapPin, Activity, AlertTriangle } from 'lucide-react';
-import { Button, IconButton, Badge, Tabs } from '../../components/ui';
-import axiosClient from '../../api/axiosClient';
-import { getDrones, actualizarEstadoDron } from '../../api/droneService';
+import { useState, useEffect, useMemo } from 'react';
+import { Users, Package, Star, Layers, Loader2, BarChart3, PieChart as PieIcon, TrendingUp, Activity, Award, Calendar } from 'lucide-react';
+import { SectionHeading } from '../../components/ui';
+import { useSesion } from '../../hooks/useSesion';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell, Legend, LineChart, Line } from 'recharts';
 
-export default function AdminDashboard() {
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState(0);
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [simBateria, setSimBateria] = useState(85);
-  const [simCargaInsumo, setSimCargaInsumo] = useState(60);
-  const [simViento, setSimViento] = useState(14);
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+const getToken = () => localStorage.getItem('access_token');
 
-  const unreadCount = 2;
+const COLORES = ['#04c9a6', '#2dd2f6', '#f1be26', '#f02558', '#2c365e', '#a855f7', '#10b981', '#ef4444'];
 
-  const resetSimulador = () => { 
-    setSimBateria(100); 
-    setSimCargaInsumo(100); 
-    setSimViento(8); 
-  };
+const COLORES_ESTADO = {
+    'Activa': '#10b981',
+    'Inactiva': '#f59e0b',
+    'Suspendida': '#ef4444',
+    'Bloqueada': '#64748b',
+};
 
-  const cardStyle = {
-    backgroundColor: 'var(--white)',
-    border: '1px solid var(--light-gray)',
-    padding: '24px',
-    borderRadius: '8px',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    textAlign: 'left',
-    boxShadow: '0 4px 15px rgba(0,0,0,0.03)',
-    width: '100%',
-    boxSizing: 'border-box'
-  };
+const MESES_ABREV = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
-  const panelStyle = {
-    backgroundColor: 'var(--white)',
-    border: '1px solid var(--light-gray)',
-    padding: '30px',
-    borderRadius: '8px',
-    marginBottom: '30px',
-    textAlign: 'left',
-    width: '100%',
-    boxSizing: 'border-box'
-  };
+const PERIODOS = [
+    { val: 'dia', label: 'Día' },
+    { val: 'mes', label: 'Mes' },
+    { val: 'anio', label: 'Año' },
+];
 
-  const [actualizandoDron, setActualizandoDron] = useState(null);
-  const [clientesActivos, setClientesActivos] = useState(null);
-  const [totalPilotos, setTotalPilotos] = useState(null);
+const CANTIDAD_POR_PERIODO = { dia: 14, mes: 6, anio: 5 };
 
-  const cambiarEstado = async (id, nuevoEstado) => {
-    setActualizandoDron(id);
+const SUBTITULO_PERIODO = {
+    dia: 'Últimos 14 días',
+    mes: 'Últimos 6 meses',
+    anio: 'Últimos 5 años',
+};
 
-    try {
-        const actualizado = await actualizarEstadoDron(
-            id,
-            nuevoEstado
-        );
-
-        setDrones(prev =>
-            prev.map(dron =>
-                dron.id === id ? actualizado : dron
-            )
-        );
-
-    } catch {
-        alert('No se pudo actualizar el estado del dron');
-    } finally {
-        setActualizandoDron(null);
-    }
-   };
-
-  const [drones, setDrones] = useState([]);
-  const [cargandoDrones, setCargandoDrones] = useState(true);
-  const [errorDrones, setErrorDrones] = useState('');
-
-  const [filtroModelo, setFiltroModelo] = useState('');
-  const [filtroTipo, setFiltroTipo] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState('');
-
-  const modelos = [...new Set(drones.map(d => d.modelo))];
-
-  const tipos = [...new Set(drones.map(d => d.tipo_producto))];
-
-  const estados = [...new Set(drones.map(d => d.estado))];
-
-  const dronesFiltrados = drones.filter(dron =>
-    (!filtroModelo || dron.modelo === filtroModelo) &&
-    (!filtroTipo || dron.tipo_producto === filtroTipo) &&
-    (!filtroEstado || dron.estado === filtroEstado)
-  );
-
-  const coloresEstado = {
-    DISPONIBLE: 'success',
-    ALQUILADO: 'info',
-    EN_MANTENIMIENTO: 'warning'
-  };
-
-  const celdaStyle = {
-    padding: '16px',
-    fontSize: '14px',
-    textAlign: 'left',
-    borderBottom: '1px solid var(--light-gray)'
-  };
-
-  const filtroStyle = {
-    width: '100%',
-    padding: '8px',
-    marginTop: '8px',
-    borderRadius: '6px',
-    border: '1px solid var(--light-gray)',
-    backgroundColor: 'var(--white)',
-    color: 'var(--color-dark)'
-  };
-
-  useEffect(() => {
-  // Devuelve clientes activos
-    axiosClient.get('/auth/clientes/activos/')
-        .then(response => {
-            setClientesActivos(response.data.total);
-        })
-        .catch(error => {
-            console.error(error);
-        });
-
-        // Devuelve total de pilotos
-    axiosClient.get('/pilotos/total/')
-        .then(response => {
-            setTotalPilotos(response.data.total);
-        })
-        .catch(error => {
-            console.error('Error al consultar pilotos:', error);
-        });
-     
-        // Devuelve drones
-    getDrones()
-        .then(setDrones)
-        .catch(() => {
-            setErrorDrones('No se pudo cargar la flota');
-        })
-        .finally(() => {
-            setCargandoDrones(false);
-        });
-  }, []);
-
-  return (
-    <div style={{ 
-      width: '100%', 
-      minHeight: '100vh', 
-      padding: '32px 48px', 
-      boxSizing: 'border-box',
-      backgroundColor: 'var(--bg-color)',
-      color: 'var(--color-dark)',
-      fontFamily: "'Roboto', sans-serif"
-    }}>
-      
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '20px', marginBottom: '32px', paddingBottom: '20px', borderBottom: '1px solid var(--light-gray)' }}>
-        <div style={{ textAlign: 'left' }}>
-          <h1 style={{ margin: 0, fontSize: '28px', fontWeight: '900', color: 'var(--color-dark)' }}>Panel de Control Administrativo</h1>
-          <p style={{ margin: '6px 0 0 0', fontSize: '15px', color: 'var(--text-light)', fontWeight: '500' }}>Consola central 4 Nexus • Telemetría, personal, finanzas y monitoreo global</p>
-        </div>
-        
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <Badge text="Super admin root" color="primary" />
-          
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <IconButton 
-              icon="fa-bell" 
-              variant="outline" 
-              onClick={() => setShowNotifications(!showNotifications)} 
-            />
-            {unreadCount > 0 && (
-              <div style={{ position: 'absolute', top: '-8px', right: '-8px', pointerEvents: 'none' }}>
-                <Badge text={unreadCount} color="danger" />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', marginBottom: '32px' }}>
-        <div style={cardStyle}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Clientes</span>
-            <div style={{ backgroundColor: 'rgba(4, 201, 166, 0.1)', padding: '8px', borderRadius: '8px' }}>
-              <Users size={20} color="var(--color-success)" />
-            </div>
-          </div>
-          <p style={{ margin: 0, fontSize: '28px', fontWeight: '900' }}>{clientesActivos ?? '—'}{' '} <span style={{ fontSize: '16px', fontWeight: '500', color: 'var(--text-light)' }}>clientes activos</span></p>
-        </div>
-        
-        <div style={cardStyle}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Drones activos</span>
-            <div style={{ backgroundColor: 'rgba(45, 210, 246, 0.1)', padding: '8px', borderRadius: '8px' }}>
-              <UserCheck size={20} color="var(--color-info)" />
-            </div>
-          </div>
-          <p style={{ margin: 0, fontSize: '28px', fontWeight: '900' }}>16 <span style={{ fontSize: '16px', fontWeight: '500', color: 'var(--text-light)' }}>drones</span></p>
-          <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: 'var(--text-light)', fontWeight: '500' }}>12 operativos en misión hoy</p>
-        </div>
-
-        <div style={cardStyle}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Pilotos</span>
-            <div style={{ backgroundColor: 'rgba(4, 201, 166, 0.1)', padding: '8px', borderRadius: '8px' }}>
-              <Wrench size={20} color="var(--color-primary)" />
-            </div>
-          </div>
-          <p style={{ margin: 0, fontSize: '28px', fontWeight: '900' }}>{totalPilotos ?? '—'}{' '} <span style={{ fontSize: '16px', fontWeight: '500', color: 'var(--text-light)' }}>pilotos</span></p>
-        </div>
-
-        <div style={cardStyle}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Ingresos totales</span>
-            <div style={{ backgroundColor: 'rgba(241, 190, 38, 0.1)', padding: '8px', borderRadius: '8px' }}>
-              <TrendingUp size={20} color="var(--color-warning)" />
-            </div>
-          </div>
-          <p style={{ margin: 0, fontSize: '28px', fontWeight: '900' }}>L 38,500</p>
-          <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: 'var(--text-light)', fontWeight: '500' }}>Margen operacional: 42%</p>
-        </div>
-      </div>
-
-      <div style={{ marginBottom: '24px' }}>
-        <Tabs 
-          tabs={["Métricas y Finanzas", "Mapa en Vivo", "Simulador de Vuelo", "Estado de Drones"]} 
-          activeTab={activeTab} 
-          onChange={setActiveTab} 
-        />
-      </div>
- 
-      {/* Pestaña 1 */} 
-      {activeTab === 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '24px' }}>
-          <div style={panelStyle}>
-            <h3 style={{ margin: '0 0 20px 0', fontSize: '18px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <TrendingUp size={20} color="var(--color-primary)"/> Resumen Financiero
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ padding: '16px', backgroundColor: 'var(--bg-color)', borderRadius: '8px', borderLeft: '4px solid var(--color-success)' }}>
-                <span style={{ fontSize: '13px', color: 'var(--text-light)' }}>Ingresos Mes Actual</span>
-                <p style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 'bold' }}>L 38,500.00</p>
-              </div>
-              <div style={{ padding: '16px', backgroundColor: 'var(--bg-color)', borderRadius: '8px', borderLeft: '4px solid var(--color-info)' }}>
-                <span style={{ fontSize: '13px', color: 'var(--text-light)' }}>Suscripciones Activas</span>
-                <p style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 'bold' }}>27 planes</p>
-              </div>
-              <div style={{ padding: '16px', backgroundColor: 'var(--bg-color)', borderRadius: '8px', borderLeft: '4px solid var(--color-warning)' }}>
-                <span style={{ fontSize: '13px', color: 'var(--text-light)' }}>Pagos Pendientes</span>
-                <p style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 'bold' }}>L 4,200.00</p>
-              </div>
-            </div>
-          </div>
-          
-          <div style={panelStyle}>
-            <h3 style={{ margin: '0 0 20px 0', fontSize: '18px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <BarChart3 size={20} color="var(--color-primary)"/> Ingresos por Servicio (Últimos 6 meses)
-            </h3>
-            <div style={{ height: '300px', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', borderBottom: '2px solid var(--light-gray)', paddingBottom: '10px' }}>
-              {[40, 65, 50, 85, 70, 100].map((h, i) => (
-                <div key={i} style={{ width: '60px', backgroundColor: 'var(--color-primary)', height: `${h}%`, borderRadius: '4px 4px 0 0', opacity: 0.8 }}></div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '12px', color: 'var(--text-light)', fontSize: '13px' }}>
-              <span>Ene</span><span>Feb</span><span>Mar</span><span>Abr</span><span>May</span><span>Jun</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 1 && (
-        <div style={panelStyle}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <MapPin size={20} color="var(--color-primary)"/> Flota de Drones Activos
-            </h3>
-            <Badge text="12 en misión" color="success" />
-          </div>
-          
-          <div style={{ position: 'relative', width: '100%', height: '500px', backgroundColor: 'var(--bg-color)', borderRadius: '8px', border: '1px solid var(--light-gray)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <p style={{ color: 'var(--text-light)', fontWeight: 'bold', fontSize: '18px' }}>Visualización Satelital (Integración pendiente)</p>
-            
-            <div style={{ position: 'absolute', top: '30%', left: '20%', backgroundColor: 'var(--white)', padding: '12px', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', borderLeft: '4px solid var(--color-success)' }}>
-              <p style={{ margin: 0, fontWeight: 'bold', fontSize: '14px' }}>Agras T40 (#DRN-101)</p>
-              <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--text-light)' }}>Piloto: C. Mendoza</p>
-            </div>
-
-            <div style={{ position: 'absolute', top: '60%', left: '70%', backgroundColor: 'var(--white)', padding: '12px', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', borderLeft: '4px solid var(--color-warning)' }}>
-              <p style={{ margin: 0, fontWeight: 'bold', fontSize: '14px' }}>Matrice 300 (#DRN-204)</p>
-              <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--text-light)' }}>Piloto: A. Bermúdez</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 2 && (
-        <div style={panelStyle}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', paddingBottom: '16px', borderBottom: '1px solid var(--light-gray)' }}>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Activity size={20} color="var(--color-primary)"/> Simulador de Rendimiento
-            </h3>
-            <Button variant="outline-dark" size="sm" onClick={resetSimulador}>
-              <RotateCcw size={15} style={{ marginRight: '8px' }}/> Restablecer
-            </Button>
-          </div>
-          
-          <div style={{ backgroundColor: 'var(--bg-color)', padding: '24px', borderRadius: '8px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '32px' }}>
-            <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 'bold', marginBottom: '12px' }}>
-                <Battery size={18} color="var(--color-primary)" /> Batería: {simBateria}%
-              </label>
-              <input type="range" min="5" max="100" value={simBateria} onChange={(e) => setSimBateria(Number(e.target.value))} style={{ width: '100%', cursor: 'pointer', accentColor: 'var(--color-primary)' }} />
-            </div>
-            <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 'bold', marginBottom: '12px' }}>
-                <Droplet size={18} color="var(--color-primary)" /> Tanque: {simCargaInsumo}%
-              </label>
-              <input type="range" min="0" max="100" value={simCargaInsumo} onChange={(e) => setSimCargaInsumo(Number(e.target.value))} style={{ width: '100%', cursor: 'pointer', accentColor: 'var(--color-primary)' }} />
-            </div>
-            <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 'bold', marginBottom: '12px' }}>
-                <Wind size={18} color="var(--color-primary)" /> Viento: {simViento} km/h
-              </label>
-              <input type="range" min="0" max="40" value={simViento} onChange={(e) => setSimViento(Number(e.target.value))} style={{ width: '100%', cursor: 'pointer', accentColor: 'var(--color-primary)' }} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 3 && (
-        <div style={panelStyle}>
-
-    <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: '20px'
-    }}>
-        <h3 style={{
-            margin: 0,
-            fontSize: '18px',
-            fontWeight: '800',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-        }}>
-            <MapPin size={20} color="var(--color-primary)" />
-            Flota de Drones
-        </h3>
-
-        <Badge
-            text={`${dronesFiltrados.length} drones`}
-            color="primary"
-        />
-    </div>
-
-    <div style={{ overflowX: 'auto' }}>
-
-        <table style={{
-            width: '100%',
-            borderCollapse: 'collapse'
-        }}>
-
-            <thead style={{
-                backgroundColor: 'var(--bg-color)'
-            }}>
-                <tr>
-                    <th style={celdaStyle}>
-                        Modelo
-
-                        <select
-                            style={filtroStyle}
-                            value={filtroModelo}
-                            onChange={e => setFiltroModelo(e.target.value)}
-                        >
-                            <option value="">Todos</option>
-
-                            {modelos.map(modelo => (
-                                <option key={modelo} value={modelo}>
-                                    {modelo}
-                                </option>
-                            ))}
-                        </select>
-                    </th>
-
-                    <th style={celdaStyle}>
-                        Tipo de producto
-
-                        <select
-                            style={filtroStyle}
-                            value={filtroTipo}
-                            onChange={e => setFiltroTipo(e.target.value)}
-                        >
-                            <option value="">Todos</option>
-
-                            {tipos.map(tipo => (
-                                <option key={tipo} value={tipo}>
-                                    {tipo}
-                                </option>
-                            ))}
-                        </select>
-                    </th>
-
-                    <th style={celdaStyle}>
-                        Estado
-
-                        <select
-                            style={filtroStyle}
-                            value={filtroEstado}
-                            onChange={e => setFiltroEstado(e.target.value)}
-                        >
-                            <option value="">Todos</option>
-
-                            {estados.map(estado => (
-                                <option key={estado} value={estado}>
-                                    {estado}
-                                </option>
-                            ))}
-                        </select>
-                    </th>
-                </tr>
-            </thead>
-
-            <tbody>
-
-                {cargandoDrones ? (
-                    <tr>
-                        <td colSpan={3} style={celdaStyle}>
-                            Cargando drones...
-                        </td>
-                    </tr>
-                ) : errorDrones ? (
-                    <tr>
-                        <td colSpan={3} style={celdaStyle}>
-                            {errorDrones}
-                        </td>
-                    </tr>
-                ) : dronesFiltrados.length === 0 ? (
-                    <tr>
-                        <td colSpan={3} style={celdaStyle}>
-                            No se encontraron drones.
-                        </td>
-                    </tr>
-                ) : (
-                    dronesFiltrados.map(dron => (
-                        <tr key={dron.id}>
-
-                            <td style={celdaStyle}>
-                                {dron.modelo}
-                            </td>
-
-                            <td style={celdaStyle}>
-                                {dron.tipo_producto}
-                            </td>
-
-                            <td style={celdaStyle}>
-    <select
-        style={{
-            ...filtroStyle,
-            marginTop: 0,
-            color: `var(--color-${coloresEstado[dron.estado]})`,
-            fontWeight: 'bold'
-        }}
-        value={dron.estado}
-        disabled={actualizandoDron !== null}
-        onChange={e =>
-            cambiarEstado(dron.id, e.target.value)
+const generarPeriodos = (tipo, cantidad) => {
+    const hoy = new Date();
+    const items = [];
+    if (tipo === 'dia') {
+        for (let i = cantidad - 1; i >= 0; i--) {
+            const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - i);
+            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            items.push({ key, label: `${d.getDate()} ${MESES_ABREV[d.getMonth()]}` });
         }
-    >
-        <option value="DISPONIBLE">
-            Disponible
-        </option>
+    } else if (tipo === 'anio') {
+        for (let i = cantidad - 1; i >= 0; i--) {
+            const y = hoy.getFullYear() - i;
+            items.push({ key: String(y), label: String(y) });
+        }
+    } else {
+        for (let i = cantidad - 1; i >= 0; i--) {
+            const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+            items.push({
+                key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+                label: MESES_ABREV[d.getMonth()],
+            });
+        }
+    }
+    return items;
+};
 
-        <option value="ALQUILADO">
-            Alquilado
-        </option>
+const keyFecha = (fechaStr, tipo) => {
+    if (!fechaStr) return null;
+    const d = new Date(fechaStr);
+    if (isNaN(d.getTime())) return null;
+    if (tipo === 'dia') {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    if (tipo === 'anio') return String(d.getFullYear());
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
 
-        <option value="EN_MANTENIMIENTO">
-            En Mantenimiento
-        </option>
-    </select>
-</td>
-                        </tr>
-                    ))
-                )}
-
-            </tbody>
-        </table>
-
-    </div>
-
-    <Button
-        variant="outline-dark"
-        size="sm"
-        onClick={() => {
-            setFiltroModelo('');
-            setFiltroTipo('');
-            setFiltroEstado('');
-        }}
-        style={{ marginTop: '16px' }}
-    >
-        Limpiar filtros
-    </Button>
-
-    </div>
-      )}
-
-      <div style={{ border: '1px solid var(--color-primary)', padding: '32px', backgroundColor: 'var(--white)', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '24px', textAlign: 'left', borderRadius: '8px', width: '100%', boxSizing: 'border-box', marginTop: '30px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-          <div style={{ padding: '16px', color: 'var(--color-primary)', backgroundColor: 'rgba(4, 201, 166, 0.1)', borderRadius: '12px' }}>
-            <AlertTriangle size={32} />
-          </div>
-          <div>
-            <h4 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: 'var(--color-dark)' }}>¿Necesitas Dar de Alta un Nuevo Piloto o Dron en 4 Nexus?</h4>
-            <p style={{ margin: '6px 0 0 0', fontSize: '15px', color: 'var(--text-light)' }}>Gestiona los permisos de acceso y asignaciones técnicas desde la consola central.</p>
-          </div>
+const TooltipPersonalizado = ({ active, payload, label }) => {
+    if (!active || !payload || payload.length === 0) return null;
+    return (
+        <div style={{
+            background: 'var(--white)',
+            border: '1px solid var(--light-gray)',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            boxShadow: '0 4px 15px rgba(0,0,0,0.08)',
+            fontSize: '12px',
+        }}>
+            {label && <p style={{ margin: '0 0 6px 0', fontWeight: 'bold', color: 'var(--color-dark)' }}>{label}</p>}
+            {payload.map((item, idx) => (
+                <p key={idx} style={{ margin: 0, color: item.color || item.fill, fontWeight: '600' }}>
+                    {item.name}: {typeof item.value === 'number' ? item.value.toLocaleString() : item.value}
+                </p>
+            ))}
         </div>
-        <Button variant="primary" onClick={() => navigate("/admin/operaciones")} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 24px', fontSize: '15px' }}>
-          <span>Gestionar flota y personal</span>
-          <ChevronRight size={18} />
-        </Button>
-      </div>
+    );
+};
+
+const PeriodoSelector = ({ periodo, onChange }) => (
+    <div style={{ display: 'flex', background: 'var(--bg-color)', borderRadius: '6px', padding: '2px', border: '1px solid var(--light-gray)' }}>
+        {PERIODOS.map(p => (
+            <button
+                key={p.val}
+                onClick={() => onChange(p.val)}
+                style={{
+                    padding: '4px 10px',
+                    border: 'none',
+                    borderRadius: '4px',
+                    fontSize: '11px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                    background: periodo === p.val ? 'var(--color-primary)' : 'transparent',
+                    color: periodo === p.val ? 'var(--white)' : 'var(--text-light)',
+                    transition: 'all 0.2s',
+                }}
+            >
+                {p.label}
+            </button>
+        ))}
     </div>
-  );
-}
+);
+
+const ChartCard = ({ icono, titulo, subtitulo, children, color = '#04c9a6', acciones }) => (
+    <div style={{
+        background: 'var(--white)',
+        padding: '24px',
+        borderRadius: '12px',
+        border: '1px solid var(--light-gray)',
+        boxShadow: '0 4px 15px rgba(0,0,0,0.03)',
+        display: 'flex',
+        flexDirection: 'column',
+    }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ background: `${color}1a`, color, padding: '10px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {icono}
+                </div>
+                <div>
+                    <h3 style={{ margin: 0, color: 'var(--color-dark)', fontSize: '15px', fontWeight: '700' }}>
+                        {titulo}
+                    </h3>
+                    {subtitulo && <span style={{ color: 'var(--text-light)', fontSize: '12px' }}>{subtitulo}</span>}
+                </div>
+            </div>
+            {acciones}
+        </div>
+        <div style={{ flex: 1, minHeight: '320px' }}>
+            {children}
+        </div>
+    </div>
+);
+
+const fetchTodo = async (url, headers) => {
+    const resp = await fetch(url, { headers });
+    if (!resp.ok) throw new Error(`Error ${resp.status} en ${url}`);
+    const data = await resp.json();
+    if (Array.isArray(data)) return data;
+    if (!data || !data.results) return [];
+    let todos = [...data.results];
+    let siguiente = data.next;
+    while (siguiente) {
+        const r = await fetch(siguiente, { headers });
+        if (!r.ok) break;
+        const d = await r.json();
+        todos = [...todos, ...(d.results || [])];
+        siguiente = d.next;
+    }
+    return todos;
+};
+
+const AdminDashboard = () => {
+    const { usuario, cargando: cargandoSesion } = useSesion();
+    const [cargando, setCargando] = useState(true);
+    const [usuarios, setUsuarios] = useState([]);
+    const [productos, setProductos] = useState([]);
+    const [categorias, setCategorias] = useState([]);
+    const [resenias, setResenias] = useState([]);
+    const [clientesActivos, setClientesActivos] = useState(0);
+    
+    const [periodoUsuarios, setPeriodoUsuarios] = useState('mes');
+    const [periodoResenias, setPeriodoResenias] = useState('mes');
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const cargar = async () => {
+            setCargando(true);
+
+            const headers = {
+                'Authorization': `Bearer ${getToken()}`,
+                'Content-Type': 'application/json',
+            };
+
+            const resultados = await Promise.allSettled([
+                fetchTodo(`${API_URL}/gestion/usuarios/`, headers),
+                fetchTodo(`${API_URL}/catalogo/productos/`, headers),
+                fetchTodo(`${API_URL}/catalogo/categorias/`, headers),
+                fetchTodo(`${API_URL}/catalogo/resenias/`, headers),
+                fetch(`${API_URL}/auth/clientes/activos/`, { headers }).then(r => r.ok ? r.json() : { total: 0 }),
+            ]);
+
+            if (!isMounted) return;
+
+            setUsuarios(resultados[0].status === 'fulfilled' ? resultados[0].value : []);
+            setProductos(resultados[1].status === 'fulfilled' ? resultados[1].value : []);
+            setCategorias(resultados[2].status === 'fulfilled' ? resultados[2].value : []);
+            setResenias(resultados[3].status === 'fulfilled' ? resultados[3].value : []);
+            setClientesActivos(
+                resultados[4].status === 'fulfilled' && resultados[4].value
+                    ? (resultados[4].value.total || 0)
+                    : 0
+            );
+
+            setCargando(false);
+        };
+
+        cargar();
+        return () => { isMounted = false; };
+    }, []);
+
+    const dataUsuariosEstado = useMemo(() => {
+        const conteo = {};
+        usuarios.forEach(u => {
+            const nombre = u.estado_nombre || u.estado_cuenta || 'Desconocido';
+            conteo[nombre] = (conteo[nombre] || 0) + 1;
+        });
+        return Object.keys(conteo).map(k => ({ name: k, value: conteo[k] }));
+    }, [usuarios]);
+
+    const dataUsuariosRol = useMemo(() => {
+        const conteo = {};
+        usuarios.forEach(u => {
+            const roles = Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : ['Sin rol'];
+            roles.forEach(r => {
+                conteo[r] = (conteo[r] || 0) + 1;
+            });
+        });
+        return Object.keys(conteo)
+            .map(k => ({ name: k, value: conteo[k] }))
+            .sort((a, b) => b.value - a.value);
+    }, [usuarios]);
+
+    const dataRegistrosTiempo = useMemo(() => {
+        const periodos = generarPeriodos(periodoUsuarios, CANTIDAD_POR_PERIODO[periodoUsuarios]);
+        const mapa = Object.fromEntries(periodos.map(p => [p.key, { label: p.label, cantidad: 0 }]));
+        usuarios.forEach(u => {
+            const k = keyFecha(u.date_joined, periodoUsuarios);
+            if (k && mapa[k]) mapa[k].cantidad += 1;
+        });
+        return periodos.map(p => mapa[p.key]);
+    }, [usuarios, periodoUsuarios]);
+
+    const dataProductosTipo = useMemo(() => {
+        const labels = { ARTICULO: 'Artículos', SERVICIO: 'Servicios', SUSCRIPCION: 'Suscripciones' };
+        const conteo = { ARTICULO: 0, SERVICIO: 0, SUSCRIPCION: 0 };
+        productos.forEach(p => {
+            if (conteo[p.tipo_producto] !== undefined) conteo[p.tipo_producto] += 1;
+        });
+        return Object.keys(conteo).map(k => ({ name: labels[k], value: conteo[k] }));
+    }, [productos]);
+
+    const dataProductosCategoria = useMemo(() => {
+        const conteo = {};
+        productos.forEach(p => {
+            const cat = p.categoria || 'Sin categoría';
+            conteo[cat] = (conteo[cat] || 0) + 1;
+        });
+        return Object.keys(conteo)
+            .map(k => ({ name: k, value: conteo[k] }))
+            .sort((a, b) => b.value - a.value);
+    }, [productos]);
+
+    const dataCalificaciones = useMemo(() => {
+        const conteo = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        resenias.forEach(r => {
+            const c = Math.round(Number(r.calificacion));
+            if (conteo[c] !== undefined) conteo[c] += 1;
+        });
+        return [1, 2, 3, 4, 5].map(k => ({ name: `${k}★`, value: conteo[k] }));
+    }, [resenias]);
+
+    const dataReseniasTiempo = useMemo(() => {
+        const periodos = generarPeriodos(periodoResenias, CANTIDAD_POR_PERIODO[periodoResenias]);
+        const mapa = Object.fromEntries(periodos.map(p => [p.key, { label: p.label, cantidad: 0 }]));
+        resenias.forEach(r => {
+            const k = keyFecha(r.fecha_resenia, periodoResenias);
+            if (k && mapa[k]) mapa[k].cantidad += 1;
+        });
+        return periodos.map(p => mapa[p.key]);
+    }, [resenias, periodoResenias]);
+
+    const calificacionPromedio = useMemo(() => {
+        if (resenias.length === 0) return '0.0';
+        const suma = resenias.reduce((s, r) => s + Number(r.calificacion || 0), 0);
+        return (suma / resenias.length).toFixed(1);
+    }, [resenias]);
+
+    const productosDestacados = useMemo(
+        () => productos.filter(p => p.es_destacado).length,
+        [productos]
+    );
+
+    let nombreAdmin = 'Administrador';
+    if (usuario) {
+        if (usuario.first_name) {
+            nombreAdmin = `${usuario.first_name} ${usuario.last_name || ''}`.trim();
+        } else if (usuario.email) {
+            nombreAdmin = usuario.email.split('@')[0];
+        }
+    }
+
+    const tarjetas = [
+        { label: 'Total Usuarios', value: usuarios.length, sub: 'Registrados en el sistema', icon: <Users size={20} />, color: '#3b82f6' },
+        { label: 'Clientes Activos', value: clientesActivos, sub: 'Con estado activo', icon: <Award size={20} />, color: '#10b981' },
+        { label: 'Total Productos', value: productos.length, sub: `${productosDestacados} destacados`, icon: <Package size={20} />, color: '#a855f7' },
+        { label: 'Categorías', value: categorias.length, sub: 'En el catálogo', icon: <Layers size={20} />, color: '#f59e0b' },
+        { label: 'Reseñas', value: resenias.length, sub: `Promedio ${calificacionPromedio}★`, icon: <Star size={20} color="#f1be26" />, color: '#f1be26' },
+    ];
+
+    if (cargandoSesion || cargando) {
+        return (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', backgroundColor: 'var(--bg-color)' }}>
+                <Loader2 className="animate-spin" size={48} color="var(--color-primary)" />
+            </div>
+        );
+    }
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', padding: '20px', width: '100%', boxSizing: 'border-box' }}>
+
+            <div>
+                <h1 style={{ margin: 0, fontSize: '28px', color: 'var(--color-dark)', fontWeight: '800' }}>
+                    Panel de Administración
+                </h1>
+                <p style={{ margin: '8px 0 0 0', color: 'var(--text-light)', fontSize: '15px' }}>
+                    Resumen global de {nombreAdmin} — usuarios, catálogo y actividad.
+                </p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
+                {tarjetas.map((m, i) => (
+                    <div key={i} style={{ background: 'var(--white)', padding: '24px', borderRadius: '12px', border: '1px solid var(--light-gray)', boxShadow: '0 4px 15px rgba(0,0,0,0.02)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
+                            <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{m.label}</span>
+                            <div style={{ color: m.color, background: `${m.color}1a`, padding: '8px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{m.icon}</div>
+                        </div>
+                        <h2 style={{ margin: '0 0 8px 0', fontSize: '28px', color: 'var(--color-dark)', fontWeight: '900' }}>{m.value}</h2>
+                        <span style={{ fontSize: '13px', color: 'var(--text-light)' }}>{m.sub}</span>
+                    </div>
+                ))}
+            </div>
+
+            <SectionHeading title="Análisis de Usuarios" />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
+                
+                <ChartCard icono={<PieIcon size={20} />} titulo="Usuarios por Estado" subtitulo="Distribución actual de cuentas" color="#3b82f6">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                            <Pie data={dataUsuariosEstado} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} innerRadius={60} paddingAngle={4}>
+                                {dataUsuariosEstado.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={COLORES_ESTADO[entry.name] || COLORES[index % COLORES.length]} />
+                                ))}
+                            </Pie>
+                            <Tooltip content={<TooltipPersonalizado />} />
+                            <Legend wrapperStyle={{ fontSize: '13px' }} iconType="circle" />
+                        </PieChart>
+                    </ResponsiveContainer>
+                </ChartCard>
+
+                <ChartCard icono={<Users size={20} />} titulo="Distribución por Rol" subtitulo="Roles asignados a los usuarios" color="#a855f7">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                            <Pie data={dataUsuariosRol} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} innerRadius={60} paddingAngle={4}>
+                                {dataUsuariosRol.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={COLORES[index % COLORES.length]} />
+                                ))}
+                            </Pie>
+                            <Tooltip content={<TooltipPersonalizado />} />
+                            <Legend wrapperStyle={{ fontSize: '13px' }} iconType="circle" />
+                        </PieChart>
+                    </ResponsiveContainer>
+                </ChartCard>
+            </div>
+
+            <ChartCard 
+                icono={<Activity size={20} />} 
+                titulo="Registros de Usuarios" 
+                subtitulo={SUBTITULO_PERIODO[periodoUsuarios]} 
+                color="#04c9a6"
+                acciones={<PeriodoSelector periodo={periodoUsuarios} onChange={setPeriodoUsuarios} />}
+            >
+                <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={dataRegistrosTiempo} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <XAxis dataKey="label" tick={{ fontSize: periodoUsuarios === 'dia' ? 10 : 12, fill: '#64748b' }} axisLine={false} tickLine={false} interval={periodoUsuarios === 'dia' ? 1 : 0} />
+                        <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                        <Tooltip content={<TooltipPersonalizado />} />
+                        <Line type="monotone" dataKey="cantidad" name="Usuarios" stroke="#04c9a6" strokeWidth={3} dot={{ r: 4, fill: '#04c9a6', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
+                    </LineChart>
+                </ResponsiveContainer>
+            </ChartCard>
+
+            <SectionHeading title="Análisis del Catálogo" />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
+                
+                <ChartCard icono={<BarChart3 size={20} />} titulo="Productos por Tipo" subtitulo="Distribución del catálogo" color="#2dd2f6">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={dataProductosTipo} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                            <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                            <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                            <Tooltip content={<TooltipPersonalizado />} cursor={{ fill: 'rgba(45, 210, 246, 0.05)' }} />
+                            <Bar dataKey="value" name="Cantidad" radius={[6, 6, 0, 0]} barSize={45}>
+                                {dataProductosTipo.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={COLORES[index % COLORES.length]} />
+                                ))}
+                            </Bar>
+                        </BarChart>
+                    </ResponsiveContainer>
+                </ChartCard>
+
+                <ChartCard icono={<Layers size={20} />} titulo="Productos por Categoría" subtitulo="Oferta por cada categoría" color="#f59e0b">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={dataProductosCategoria} layout="vertical" margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                            <XAxis type="number" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                            <YAxis dataKey="name" type="category" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} width={100} />
+                            <Tooltip content={<TooltipPersonalizado />} cursor={{ fill: 'rgba(245, 158, 11, 0.05)' }} />
+                            <Bar dataKey="value" name="Productos" fill="#f59e0b" radius={[0, 6, 6, 0]} barSize={25} />
+                        </BarChart>
+                    </ResponsiveContainer>
+                </ChartCard>
+            </div>
+
+            <SectionHeading title="Análisis de Reseñas" />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
+                
+                <ChartCard 
+                    icono={<Calendar size={20} />} 
+                    titulo="Reseñas en el Tiempo" 
+                    subtitulo={SUBTITULO_PERIODO[periodoResenias]} 
+                    color="#f02558"
+                    acciones={<PeriodoSelector periodo={periodoResenias} onChange={setPeriodoResenias} />}
+                >
+                    <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={dataReseniasTiempo} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                            <XAxis dataKey="label" tick={{ fontSize: periodoResenias === 'dia' ? 10 : 12, fill: '#64748b' }} axisLine={false} tickLine={false} interval={periodoResenias === 'dia' ? 1 : 0} />
+                            <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                            <Tooltip content={<TooltipPersonalizado />} cursor={{ fill: 'rgba(240, 37, 88, 0.05)' }} />
+                            <Bar dataKey="cantidad" name="Reseñas" fill="#f02558" radius={[6, 6, 0, 0]} barSize={30} />
+                        </BarChart>
+                    </ResponsiveContainer>
+                </ChartCard>
+
+                <ChartCard icono={<Star size={20} color="#f1be26" />} titulo="Distribución de Calificaciones" subtitulo="Puntuación de los usuarios" color="#f1be26">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={dataCalificaciones} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                            <XAxis dataKey="name" tick={{ fontSize: 14, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                            <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                            <Tooltip content={<TooltipPersonalizado />} cursor={{ fill: 'rgba(241, 190, 38, 0.05)' }} />
+                            <Bar dataKey="value" name="Reseñas" fill="#f1be26" radius={[6, 6, 0, 0]} barSize={45} />
+                        </BarChart>
+                    </ResponsiveContainer>
+                </ChartCard>
+
+            </div>
+
+        </div>
+    );
+};
+
+export default AdminDashboard;
