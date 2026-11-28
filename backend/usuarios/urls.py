@@ -11,6 +11,7 @@ from .views import (
     RegistroView,
     PasswordResetRequestView,
     PasswordResetConfirmView,
+    SolicitudPilotoView,
 )
 
 from .activacion_views import ConfirmarActivacionView
@@ -48,5 +49,6 @@ urlpatterns = [
     path('perfil/cambiar-password/', CambiarPasswordView.as_view(), name='cambiar-password'),
     path('password-reset/request/', PasswordResetRequestView.as_view(), name='password_reset_request'),
     path('password-reset/confirm/', PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
-    path('clientes/activos/', ClientesActivosView.as_view(), name='clientes-activos')
+    path('clientes/activos/', ClientesActivosView.as_view(), name='clientes-activos'),
+    path('solicitar-piloto/', SolicitudPilotoView.as_view(), name='solicitar-piloto'),
 ]
