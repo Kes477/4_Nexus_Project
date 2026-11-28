@@ -5,7 +5,9 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Usuario, PerfilCliente, Piloto, Tecnico, PasswordResetCode
+from .models import (
+    Usuario, PerfilCliente, Piloto, Tecnico, PasswordResetCode, SolicitudPiloto
+)
 
 
 class PilotoSerializer(serializers.ModelSerializer):
@@ -65,13 +67,10 @@ class UsuarioSerializer(serializers.ModelSerializer):
     fecha_nacimiento = serializers.DateField(
         required=False, allow_null=True, input_formats=['%d-%m-%Y', '%Y-%m-%d']
     )
-    foto_perfil_url = serializers.SerializerMethodField() # <-- NUEVO CAMPO
-
+    foto_perfil_url = serializers.SerializerMethodField()
 
     roles = serializers.SerializerMethodField()
-
     permisos_efectivos = serializers.SerializerMethodField()
-
     is_superuser = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -115,23 +114,16 @@ class UsuarioSerializer(serializers.ModelSerializer):
             return None
         return TecnicoSerializer(perfil).data
 
-
     def get_roles(self, obj):
-
         return list(
             obj.groups.order_by("name")
             .values_list("name", flat=True)
         )
 
     def get_permisos_efectivos(self, obj):
-
         if not obj.is_active:
             return []
-
-        return sorted(
-            obj.get_all_permissions()
-        )
-
+        return sorted(obj.get_all_permissions())
 
 
 class CambiarPasswordSerializer(serializers.Serializer):
@@ -173,25 +165,18 @@ class CambiarPasswordSerializer(serializers.Serializer):
 
 class LoginSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
-
         from rest_framework.exceptions import PermissionDenied
-
         identificador = attrs.get(self.username_field)
         password = attrs.get("password")
-
         try:
-            usuario = Usuario._default_manager.get_by_natural_key(
-                identificador
-            )
+            usuario = Usuario._default_manager.get_by_natural_key(identificador)
         except Usuario.DoesNotExist:
             usuario = None
-
         if usuario is not None and (
             not usuario.is_active
             or usuario.estado_cuenta != "A"
         ):
             if password and usuario.check_password(password):
-
                 if usuario.estado_cuenta == "B":
                     raise PermissionDenied({
                         "code": "cuenta_bloqueada",
@@ -200,7 +185,6 @@ class LoginSerializer(TokenObtainPairSerializer):
                             "administrador. Contacta con soporte."
                         )
                     })
-
                 raise PermissionDenied({
                     "code": "cuenta_inactiva",
                     "detail": (
@@ -208,11 +192,8 @@ class LoginSerializer(TokenObtainPairSerializer):
                         "Contacta con el administrador."
                     )
                 })
-
         data = super().validate(attrs)
-
         data["usuario"] = UsuarioSerializer(self.user, context=self.context).data
-
         return data
 
 
@@ -274,9 +255,24 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     def save(self):
         usuario = self.validated_data['usuario']
         nueva_password = self.validated_data['new_password']
-
         usuario.set_password(nueva_password)
         usuario.save()
-
         PasswordResetCode.objects.filter(usuario=usuario, is_used=False).update(is_used=True)
         return usuario
+
+
+class SolicitudPilotoSerializer(serializers.ModelSerializer):
+    usuario_email = serializers.EmailField(source='usuario.email', read_only=True)
+    usuario_nombre = serializers.CharField(source='usuario.get_full_name', read_only=True)
+
+    class Meta:
+        model = SolicitudPiloto
+        fields = [
+            'id', 
+            'usuario', 
+            'usuario_email', 
+            'usuario_nombre', 
+            'numero_licencia_aeronautica', 
+            'tipo_certificacion', 
+            'fecha_solicitud'
+        ]
