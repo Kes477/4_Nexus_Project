@@ -4,10 +4,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Sum
 
+from .senales import pedido_cancelado, pedido_pagado
 from catalogo.models import Producto
 from inventario.models import Inventario
 from inventario.servicios import liberar_reserva, reservar_stock, confirmar_salida
-from suscripciones.servicios import activar_suscripciones
+
 
 from .models import Carrito, CarritoDetalle, Cupon, DetallePedido, Pedido, ReservaPedido, TransaccionPago
 from .pagos import obtener_estrategia
@@ -22,7 +23,7 @@ def obtener_carrito(usuario):
 def stock_disponible(variante):
     "Unidades disponibles de una variante sumando todos los almacenes activos."
     total = (Inventario.objects
-             .filter(variante=variante, almacen__activo=True)
+             .filter(variante=variante, almacen__activo=True, almacen__es_flota_alquiler=False)
              .aggregate(total=Sum('cantidad_disponible'))['total'])
     return total or 0
 
@@ -125,7 +126,7 @@ def buscar_cupon(codigo):
     return cupon
 
 
-def _totales(subtotal, descuento=Decimal('0'), envio=Decimal('0')):
+def calcular_montos(subtotal, descuento=Decimal('0'), envio=Decimal('0')):
     "La fórmula de db.sql (CHK_PED_TOTAL): total = subtotal - descuento + envío + ISV."
     impuestos = _redondear((subtotal - descuento) * settings.VENTAS_TASA_ISV)
     return {
@@ -146,14 +147,16 @@ def calcular_totales(lineas, cupon=None):
     descuento = cupon.calcular_descuento(subtotal) if cupon else Decimal('0')
     lleva_articulos = any(_es_articulo(variante) for variante, _ in lineas)
     envio = settings.VENTAS_COSTO_ENVIO if lleva_articulos else Decimal('0')
-    return _totales(subtotal, descuento, envio)
+    return calcular_montos(subtotal, descuento, envio)
 
 def _reservar_en_almacenes(detalle, usuario):
     """Aparta las unidades de la línea, empezando por el almacén con más stock."""
     pendiente = detalle.cantidad
+    
     inventarios = (Inventario.objects
                    .select_for_update()
-                   .filter(variante=detalle.variante, almacen__activo=True, cantidad_disponible__gt=0)
+                   .filter(variante=detalle.variante, almacen__activo=True,
+                           almacen__es_flota_alquiler=False, cantidad_disponible__gt=0)
                    .order_by('-cantidad_disponible'))
 
     for inventario in inventarios:
@@ -253,6 +256,7 @@ def cancelar_pedido(pedido, usuario=None):
 
     pedido.estado_pedido = Pedido.Estado.CANCELADO
     pedido.save(update_fields=['estado_pedido'])
+    pedido_cancelado.send(sender=Pedido, pedido=pedido)
     return pedido
 
 
@@ -295,7 +299,7 @@ def pagar_pedido(pedido, forma_pago, metodo_pago=None):
     if resultado.estado == TransaccionPago.Estado.APROBADO:
         pedido.estado_pedido = Pedido.Estado.PAGADO
         pedido.save(update_fields=['estado_pedido'])
-        activar_suscripciones(pedido)
+        pedido_pagado.send(sender=Pedido, pedido=pedido)
 
     return transaccion, resultado
 
@@ -321,7 +325,7 @@ def confirmar_pago(transaccion):
     pedido = transaccion.pedido
     pedido.estado_pedido = Pedido.Estado.PAGADO
     pedido.save(update_fields=['estado_pedido'])
-    activar_suscripciones(pedido)
+    pedido_pagado.send(sender=Pedido, pedido=pedido)
     return transaccion
 
 ###########################        GESTIÓN DEL PEDIDO (después del pago)        ###############################
@@ -392,31 +396,42 @@ def marcar_entregado(pedido):
     if pago is not None:
         pago.estado_pago = TransaccionPago.Estado.APROBADO
         pago.save(update_fields=['estado_pago'])
-        activar_suscripciones(pedido)
+        pedido_pagado.send(sender=Pedido, pedido=pedido)
 
     return _cambiar_estado(pedido, Pedido.Estado.ENTREGADO)
 
 
 @transaction.atomic
-def crear_pedido_de_servicio(usuario, variante, precio):
+def crear_pedido_con_precio(usuario, variante, precio_unitario, cantidad=1,
+                            direccion=None, envio=Decimal('0')):
     """
-    Pedido de UN servicio con precio cotizado (no el del catálogo).
-    Lo usa reparaciones: el técnico pone el precio y el cliente lo paga como cualquier pedido.
+    Pedido de UNA línea con un precio pactado (no el del catálogo).
+    Lo usan reparaciones (precio cotizado) y alquileres (precio por día × días).
+    No reserva stock: cada módulo maneja sus propias unidades.
     """
-    if variante.producto.tipo_producto != Producto.Tipo.SERVICIO:
-        raise ValidationError('Solo se pueden cotizar servicios.')
+    precio_unitario = _redondear(Decimal(precio_unitario))
+    if precio_unitario <= 0:
+        raise ValidationError('El precio debe ser mayor que cero.')
+    if cantidad < 1:
+        raise ValidationError('La cantidad debe ser al menos 1.')
 
-    precio = _redondear(Decimal(precio))
-    if precio <= 0:
-        raise ValidationError('El costo debe ser mayor que cero.')
-
-    pedido = Pedido.objects.create(usuario=usuario, **_totales(precio))
+    subtotal = precio_unitario * cantidad
+    pedido = Pedido.objects.create(
+        usuario=usuario, direccion=direccion, **calcular_montos(subtotal, envio=envio)
+    )
     DetallePedido.objects.create(
         pedido=pedido,
         variante=variante,
-        tipo_producto=Producto.Tipo.SERVICIO,
-        cantidad=1,
-        precio_unitario=precio,
-        subtotal_linea=precio,
+        tipo_producto=variante.producto.tipo_producto,
+        cantidad=cantidad,
+        precio_unitario=precio_unitario,
+        subtotal_linea=subtotal,
     )
     return pedido
+
+
+def crear_pedido_de_servicio(usuario, variante, precio):
+    "Reparaciones: el técnico pone el precio de un servicio."
+    if variante.producto.tipo_producto != Producto.Tipo.SERVICIO:
+        raise ValidationError('Solo se pueden cotizar servicios.')
+    return crear_pedido_con_precio(usuario, variante, precio)

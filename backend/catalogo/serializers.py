@@ -26,13 +26,23 @@ class AtributoVarianteSerializer(serializers.ModelSerializer):
 class VarianteSerializer(serializers.ModelSerializer):
     atributos = AtributoVarianteSerializer(many=True, read_only=True)
     disponible = serializers.SerializerMethodField()
+    precio_alquiler_dia = serializers.SerializerMethodField()
 
     class Meta:
         model = Variante
-        fields = ['id', 'sku', 'precio', 'disponible', 'atributos']
+        fields = ['id', 'sku', 'precio', 'disponible', 'precio_alquiler_dia', 'atributos']
 
     def get_disponible(self, obj):
-        return any(inv.cantidad_disponible > 0 for inv in obj.inventarios.all())
+        "Hay stock de VENTA (almacenes activos que no son la flota de alquiler)."
+        return any(
+            inv.cantidad_disponible > 0 and inv.almacen.activo and not inv.almacen.es_flota_alquiler
+            for inv in obj.inventarios.all()
+        )
+
+    def get_precio_alquiler_dia(self, obj):
+        "Precio por día si la variante se alquila; None si no."
+        tarifa = getattr(obj, 'tarifa_alquiler', None)
+        return str(tarifa.precio_dia) if tarifa is not None and tarifa.activa else None
 
 
 class ArticulosSerializer(serializers.ModelSerializer):

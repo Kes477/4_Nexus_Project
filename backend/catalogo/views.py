@@ -1,4 +1,4 @@
-from django.db.models import Min, Exists, OuterRef, Count,Q
+from django.db.models import Min, Exists, OuterRef, Count, Q
 from rest_framework import permissions, viewsets, mixins
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -34,13 +34,16 @@ class ProductoViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         hay_stock = Inventario.objects.filter(
-            variante__producto=OuterRef('pk'),
-            cantidad_disponible__gt=0,
+            variante__producto = OuterRef('pk'),
+            cantidad_disponible__gt = 0,
+            almacen__activo = True,
+            almacen__es_flota_alquiler = False,
         )
         qs = (
             Producto.objects.filter(activo=True)
             .select_related('categoria', 'articulo', 'suscripcion')
-            .prefetch_related('articulo__imagenes', 'variantes__atributos', 'variantes__inventarios', 'especificaciones')
+            .prefetch_related('articulo__imagenes', 'variantes__atributos', 'variantes__inventarios__almacen',
+                              'variantes__tarifa_alquiler', 'especificaciones')
             .annotate(precio_desde=Min('variantes__precio'), disponible=Exists(hay_stock))
         )
         if self.action == 'landing':
