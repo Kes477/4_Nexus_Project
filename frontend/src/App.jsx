@@ -59,6 +59,7 @@ import PilotoSoporte from './pages/piloto/PilotoSoporte';
 import PilotoPerfil from './pages/piloto/PilotoPerfil';
 
 // PÁGINAS DEL TÉCNICO
+import TecnicoDashboard from './pages/tecnico/TecnicoDashboard';
 import TecnicoOrdenes from './pages/tecnico/TecnicoOrdenes';
 import TecnicoPerfil from './pages/tecnico/TecnicoPerfil';
 import TecnicoSoporte from './pages/tecnico/TecnicoSoporte';
@@ -225,6 +226,7 @@ function App() {
       {/* RUTAS PRIVADAS DEL TÉCNICO */}
       <Route element={<RutaProtegida rol="tecnico" />}>
         <Route path="/tecnico" element={<TecnicoLayout />}>
+        <Route index element={<TecnicoDashboard />} />
           <Route index element={<TecnicoOrdenes />} />
           <Route path="ordenes" element={<TecnicoOrdenes />} />
           <Route path="soporte" element={<TecnicoSoporte />} />
