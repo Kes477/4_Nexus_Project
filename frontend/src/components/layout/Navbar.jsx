@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, User, LogOut, LayoutDashboard, FileText, CreditCard, Plane, MessageSquare, Navigation, Sun, Moon, Package, Wrench, Bell, Check, Trash2, X, AlertTriangle, ShieldCheck, ThumbsUp, ShoppingCart, Home, Users, Mail, History, Globe, Tag, Receipt, Star, ClipboardList, Workflow, BookOpen, Shield, } from 'lucide-react';
-
 import { Button } from '../ui';
 import { useSesion } from '../../hooks/useSesion';
 import { obtenerPaneles } from '../../config/paneles';
@@ -35,7 +34,7 @@ const publicNavItems = [
 
 const menusPorRol = {
   cliente: {
-    titulo: 'Servicios',
+    titulo: 'Operaciones',
     rutaBase: '/cliente',
     opciones: [
       { ruta: 'drones', nombre: 'Drones', icono: Plane },
@@ -44,7 +43,7 @@ const menusPorRol = {
       { ruta: 'equipos', nombre: 'Mis equipos', icono: Package },
       { ruta: 'reparaciones', nombre: 'Mis reparaciones', icono: Wrench },
       { ruta: 'historial-reparaciones', nombre: 'Historial de reparaciones', icono: History },
-      { ruta: 'historial', nombre: 'Historial', icono: History },
+      { ruta: 'historial', nombre: 'Historial de servicios', icono: History },
     ],
   },
   admin: {
@@ -53,8 +52,7 @@ const menusPorRol = {
     opciones: [
       { ruta: 'usuarios', nombre: 'Usuarios', icono: Users },
       { ruta: 'roles', nombre: 'Roles y permisos', icono: Shield },
-      { ruta: 'inventario', nombre: 'Inventario', icono: Package },
-      { ruta: 'operaciones', nombre: 'Operaciones Globales', icono: Globe },
+      { ruta: 'operaciones', nombre: 'Productos', icono: Globe },
       { ruta: 'reparaciones', nombre: 'Reparaciones', icono: Wrench },
       { ruta: 'precios', nombre: 'Precios', icono: Tag },
       { ruta: 'historial', nombre: 'Historial', icono: History },

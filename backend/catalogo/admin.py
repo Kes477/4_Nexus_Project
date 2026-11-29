@@ -1,9 +1,9 @@
 from django.contrib import admin
-from .models import (Articulo, AtributoVariante, Categoria, ImagenArticulo, Producto, Variante, Resenia, Suscripcion, EspecificacionProducto)
+from .models import (Articulo, AtributoVariante, Categoria, ImagenProducto, Producto, Variante, Resenia, Suscripcion, EspecificacionProducto)
 
 @admin.register(Categoria)
 class CategoriaAdmin(admin.ModelAdmin):
-    list_display = ('nombre','categoria_padre')
+    list_display = ('nombre', 'categoria_padre')
     search_fields = ('nombre',)
 
 class ArticuloInline(admin.StackedInline):
@@ -13,6 +13,10 @@ class ArticuloInline(admin.StackedInline):
 class SuscripcionInline(admin.StackedInline):
     model = Suscripcion
     can_delete = False
+
+class ImagenProductoInline(admin.TabularInline):
+    model = ImagenProducto
+    extra = 1
 
 class VarianteInline(admin.TabularInline):
     model = Variante
@@ -29,21 +33,16 @@ class EspecificacionProductoInline(admin.TabularInline):
 
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
-    list_display = ('nombre','categoria','tipo_producto','activo','es_destacado','mostrar_en_landing','orden_landing','fecha_publicacion')
-    list_filter = ('tipo_producto','activo','es_destacado','mostrar_en_landing','categoria')
+    list_display = ('nombre', 'categoria', 'tipo_producto', 'activo', 'es_destacado', 'mostrar_en_landing', 'orden_landing', 'fecha_publicacion')
+    list_filter = ('tipo_producto', 'activo', 'es_destacado', 'mostrar_en_landing', 'categoria')
     list_editable = ('activo', 'es_destacado', 'mostrar_en_landing', 'orden_landing')
     search_fields = ('nombre', 'descripcion')
-    inlines = [ArticuloInline, SuscripcionInline, EspecificacionProductoInline, VarianteInline, ReseniaInline]
-
-class ImagenArticuloInline(admin.TabularInline):
-    model = ImagenArticulo
-    extra = 1
+    inlines = [ArticuloInline, SuscripcionInline, ImagenProductoInline, EspecificacionProductoInline, VarianteInline, ReseniaInline]
 
 @admin.register(Articulo)
 class ArticuloAdmin(admin.ModelAdmin):
-    list_display = ('__str__','producto','tiempo_vuelo_max_min','alcance_max_km')
+    list_display = ('__str__', 'producto', 'tiempo_vuelo_max_min', 'alcance_max_km')
     search_fields = ('marca', 'modelo', 'producto__nombre')
-    inlines = [ImagenArticuloInline]
 
 @admin.register(Suscripcion)
 class SuscripcionAdmin(admin.ModelAdmin):

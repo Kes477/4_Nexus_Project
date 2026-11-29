@@ -1,6 +1,11 @@
-﻿from django.db.models import Q
+﻿import csv
+from io import StringIO
+
+from django.db.models import Q
 from django.contrib.auth.models import Group
 from django.db import transaction
+from django.http import HttpResponse
+
 from rest_framework import viewsets, generics, status
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.permissions import IsAdminUser
@@ -10,6 +15,8 @@ from .models import Usuario, SolicitudPiloto, Piloto
 from .admin_serializers import UsuarioAdminSerializer
 from .permisos import PuedeConsultarUsuarios
 from .serializers import SolicitudPilotoSerializer
+from .auditoria import construir_eventos_auditoria
+from .exportadores import generar_pdf_auditoria
 
 
 class UsuarioAdminViewSet(viewsets.ReadOnlyModelViewSet):
@@ -49,11 +56,11 @@ class UsuarioAdminViewSet(viewsets.ReadOnlyModelViewSet):
 
 class SolicitudPilotoListAPIView(generics.ListAPIView):
     serializer_class = SolicitudPilotoSerializer
-    permission_classes = [IsAdminUser]  # Solo admins pueden ver esto
+    permission_classes = [IsAdminUser]
 
     def get_queryset(self):
         return SolicitudPiloto.objects.filter(revisada=False).order_by('-fecha_solicitud')
-    
+
 
 class AprobarSolicitudPilotoView(generics.UpdateAPIView):
     permission_classes = [IsAdminUser]
@@ -62,26 +69,24 @@ class AprobarSolicitudPilotoView(generics.UpdateAPIView):
     @transaction.atomic
     def update(self, request, *args, **kwargs):
         solicitud = self.get_object()
-        
+
         if solicitud.revisada:
             return Response(
-                {"detail": "Esta solicitud ya fue procesada."}, 
+                {"detail": "Esta solicitud ya fue procesada."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         usuario = solicitud.usuario
 
-        # 1. Asignar el rol de Piloto
         try:
             grupo_piloto = Group.objects.get(name='Piloto')
             usuario.groups.add(grupo_piloto)
         except Group.DoesNotExist:
             return Response(
-                {"detail": "El rol 'Piloto' no existe en la base de datos."}, 
+                {"detail": "El rol 'Piloto' no existe en la base de datos."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-        # 2. Crear el perfil de piloto si no lo tiene
         if not hasattr(usuario, 'perfil_piloto'):
             Piloto.objects.create(
                 usuario=usuario,
@@ -89,11 +94,83 @@ class AprobarSolicitudPilotoView(generics.UpdateAPIView):
                 tipo_certificacion=solicitud.tipo_certificacion
             )
 
-        # 3. Marcar la solicitud como revisada
         solicitud.revisada = True
         solicitud.save()
 
         return Response(
-            {"detail": "Solicitud aprobada. El usuario ahora es Piloto."}, 
+            {"detail": "Solicitud aprobada. El usuario ahora es Piloto."},
             status=status.HTTP_200_OK
         )
+
+
+class AdminHistorialView(generics.GenericAPIView):
+    permission_classes = [IsAdminUser]
+
+    def get(self, request, *args, **kwargs):
+        filtro = request.query_params.get('estado', 'all')
+        busqueda = request.query_params.get('busqueda', '')
+        eventos = construir_eventos_auditoria(
+            filtro_estado=filtro,
+            busqueda=busqueda,
+        )
+        return Response(eventos, status=status.HTTP_200_OK)
+
+
+class AdminHistorialExportarCSVView(generics.GenericAPIView):
+    permission_classes = [IsAdminUser]
+
+    def get(self, request, *args, **kwargs):
+        filtro = request.query_params.get('estado', 'all')
+        busqueda = request.query_params.get('busqueda', '')
+        eventos = construir_eventos_auditoria(
+            filtro_estado=filtro,
+            busqueda=busqueda,
+        )
+
+        buffer = StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow([
+            'ID', 'Fecha', 'Módulo', 'Responsable', 'Acción',
+            'Detalle', 'Estado', 'Severidad', 'IP', 'Duración', 'Alcance',
+        ])
+        for evento in eventos:
+            writer.writerow([
+                evento['id'],
+                evento['date'],
+                evento['targetModule'],
+                evento['responsible'],
+                evento['action'],
+                evento['actionDetails'],
+                evento['status'],
+                evento['securityLevel'],
+                evento['terminalIp'],
+                evento['duration'],
+                evento['affectedCount'],
+            ])
+
+        response = HttpResponse(buffer.getvalue(), content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="bitacora_auditoria.csv"'
+        return response
+
+
+class AdminHistorialExportarPDFView(generics.GenericAPIView):
+    permission_classes = [IsAdminUser]
+
+    def get(self, request, *args, **kwargs):
+        filtro = request.query_params.get('estado', 'all')
+        busqueda = request.query_params.get('busqueda', '')
+        eventos = construir_eventos_auditoria(
+            filtro_estado=filtro,
+            busqueda=busqueda,
+        )
+
+        pdf_bytes = generar_pdf_auditoria(
+            request.user,
+            eventos,
+            filtro=filtro,
+            busqueda=busqueda,
+        )
+
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = 'attachment; filename="bitacora_auditoria.pdf"'
+        return response

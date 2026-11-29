@@ -1,14 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DollarSign, Clock, TrendingUp, FileText, Download } from 'lucide-react';
-import { 
-    SectionHeading, 
-    Loader, 
-    Alert, 
-    Select, 
-    Tabs, 
-    Badge,
-    Button
-} from '../../components/ui';
+import { Loader, Alert, Select, Tabs, Badge,Button } from '../../components/ui';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 const LOCALE = 'es-HN';
@@ -186,91 +178,96 @@ export default function PilotoFacturacion() {
     }
   };
 
+  const thStyle = {
+    textAlign: 'left',
+    padding: '14px 16px',
+    fontSize: '11px',
+    fontWeight: '800',
+    color: 'var(--text-light)',
+    textTransform: 'uppercase',
+    letterSpacing: '0.5px',
+    borderBottom: '2px solid var(--light-gray)',
+    backgroundColor: 'var(--bg-color)',
+    whiteSpace: 'nowrap',
+  };
+
+  const tdStyle = {
+    padding: '16px',
+    fontSize: '13px',
+    color: 'var(--color-dark)',
+    borderBottom: '1px solid var(--light-gray)',
+    verticalAlign: 'middle',
+  };
+
   return (
-    <div style={{ padding: '40px 20px', backgroundColor: 'var(--bg-color)', minHeight: '100vh' }}>
+    <div style={{ padding: '24px 20px', backgroundColor: 'var(--bg-color)', minHeight: '100vh', fontFamily: "'Roboto', sans-serif" }}>
       <div className="section-container" style={{ maxWidth: '1100px', margin: '0 auto' }}>
       
-        <div style={{ 
-          display: 'flex', 
-          justifyContent: 'space-between', 
-          alignItems: 'flex-end', 
-          flexWrap: 'wrap', 
-          gap: '16px', 
-          marginBottom: '30px' 
-        }}>
-          <SectionHeading 
-            title="Facturación y Ganancias"
-            description="Consulta el historial total de tus ingresos por servicios de vuelo."
-          />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>Facturación y Ganancias</h1>
+            <p style={{ color: 'var(--text-light)', fontSize: '13px', marginTop: '4px' }}>
+              Consulta el historial total de tus ingresos por servicios de vuelo.
+            </p>
+          </div>
+
           <Button
             variant="primary"
             size="sm"
             onClick={exportarPDF}
             disabled={exportando || registrosFiltrados.length === 0}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
             {exportando ? (
               <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <i className="fas fa-circle-notch fa-spin"></i> Generando PDF...
+                <i className="fas fa-circle-notch fa-spin"></i> Generando...
               </span>
             ) : (
               <>
-                <Download size={14} style={{ marginRight: '6px' }} /> Exportar PDF
+                <Download size={14} /> Exportar PDF
               </>
             )}
           </Button>
         </div>
 
-        {successMsg && (
-          <div style={{ marginBottom: '20px' }}>
-            <Alert 
-              type="success" 
-              title="Listo" 
-              message={successMsg} 
-              onClose={() => setSuccessMsg(null)} 
-            />
-          </div>
-        )}
+        <div style={{ marginBottom: '20px' }}>
+          {errorMsg && (
+            <Alert type="danger" title="Atención" message={errorMsg} onClose={() => setErrorMsg(null)} />
+          )}
+          {successMsg && (
+            <Alert type="success" title="Listo" message={successMsg} onClose={() => setSuccessMsg(null)} />
+          )}
+        </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '30px' }}>
-          <div style={{ background: 'var(--white)', padding: '20px', borderRadius: '12px', border: '1px solid var(--light-gray)', boxShadow: '0 4px 15px rgba(0,0,0,0.03)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Facturación Total</span>
-              <DollarSign size={20} color="var(--color-primary)" />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+          <div style={{ background: 'var(--white)', padding: '16px', borderRadius: '10px', border: '1px solid var(--light-gray)', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Facturación Total</span>
+              <DollarSign size={18} color="var(--color-primary)" />
             </div>
-            <div style={{ fontSize: '26px', fontWeight: '900', color: 'var(--color-dark)' }}>{formatMoney(resumenTotal.monto)}</div>
+            <div style={{ fontSize: '22px', fontWeight: '900', color: 'var(--color-dark)' }}>{formatMoney(resumenTotal.monto)}</div>
           </div>
 
-          <div style={{ background: 'var(--white)', padding: '20px', borderRadius: '12px', border: '1px solid var(--light-gray)', boxShadow: '0 4px 15px rgba(0,0,0,0.03)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Horas Totales</span>
-              <Clock size={20} color="var(--color-info)" />
+          <div style={{ background: 'var(--white)', padding: '16px', borderRadius: '10px', border: '1px solid var(--light-gray)', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Horas Totales</span>
+              <Clock size={18} color="var(--color-info)" />
             </div>
-            <div style={{ fontSize: '26px', fontWeight: '900', color: 'var(--color-dark)' }}>{formatHoras(resumenTotal.horas)}</div>
+            <div style={{ fontSize: '22px', fontWeight: '900', color: 'var(--color-dark)' }}>{formatHoras(resumenTotal.horas)}</div>
           </div>
 
-          <div style={{ background: 'var(--white)', padding: '20px', borderRadius: '12px', border: '1px solid var(--light-gray)', boxShadow: '0 4px 15px rgba(0,0,0,0.03)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Servicios Completados</span>
-              <TrendingUp size={20} color="var(--color-success)" />
+          <div style={{ background: 'var(--white)', padding: '16px', borderRadius: '10px', border: '1px solid var(--light-gray)', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Servicios Completados</span>
+              <TrendingUp size={18} color="var(--color-success)" />
             </div>
-            <div style={{ fontSize: '26px', fontWeight: '900', color: 'var(--color-dark)' }}>{resumenTotal.servicios}</div>
+            <div style={{ fontSize: '22px', fontWeight: '900', color: 'var(--color-dark)' }}>{resumenTotal.servicios}</div>
           </div>
         </div>
 
-        <div style={{ background: 'var(--white)', padding: '25px', borderRadius: '12px', border: '1px solid var(--light-gray)', boxShadow: '0 4px 15px rgba(0,0,0,0.03)' }}>
-          
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '15px', marginBottom: '20px', flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: '600', color: 'var(--color-dark)', fontSize: '14px' }}>Filtrar por periodo:</span>
-            <Select
-              options={PERIODOS.map(p => ({ value: p.key, label: p.label }))}
-              value={periodo}
-              onChange={(e) => setPeriodo(e.target.value)}
-              style={{ maxWidth: '150px' }}
-            />
-          </div>
-
+        <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap', alignItems: 'center', backgroundColor: 'var(--white)', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--light-gray)' }}>
           {categoriasDisponibles.length > 1 && (
-            <div style={{ marginBottom: '25px' }}>
+            <div style={{ flex: 1, minWidth: '200px' }}>
               <Tabs
                 tabs={categoriasDisponibles.map(formatCategoria)}
                 activeTab={tabIndex !== -1 ? tabIndex : 0}
@@ -278,63 +275,64 @@ export default function PilotoFacturacion() {
               />
             </div>
           )}
-
-          {cargando && <Loader text="Cargando facturación..." />}
           
-          {!cargando && errorMsg && (
-            <div style={{ marginBottom: '20px' }}>
-              <Alert 
-                type="danger" 
-                title="Error de conexión" 
-                message={errorMsg} 
-                onClose={() => setErrorMsg(null)} 
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: categoriasDisponibles.length > 1 ? 'auto' : '0' }}>
+            <span style={{ fontWeight: '600', color: 'var(--text-light)', fontSize: '12px' }}>Periodo:</span>
+            <div style={{ width: '150px' }}>
+              <Select
+                options={PERIODOS.map(p => ({ value: p.key, label: p.label }))}
+                value={periodo}
+                onChange={(e) => setPeriodo(e.target.value)}
+                variant="dark"
               />
             </div>
-          )}
+          </div>
+        </div>
 
-          {!cargando && !errorMsg && registrosFiltrados.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '50px 20px', color: 'var(--text-light)', background: 'var(--bg-color)', borderRadius: '10px', border: '1px dashed var(--light-gray)' }}>
-              <FileText size={36} color="var(--text-light)" style={{ marginBottom: '15px' }} />
+        <div style={{ backgroundColor: 'var(--white)', borderRadius: '10px', border: '1px solid var(--light-gray)', boxShadow: '0 2px 10px rgba(0,0,0,0.02)', overflow: 'hidden' }}>
+          {cargando ? (
+            <Loader text="Cargando facturación..." />
+          ) : registrosFiltrados.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-light)' }}>
+              <FileText size={48} color="var(--light-gray)" style={{ marginBottom: '16px', opacity: 0.5 }} />
               <h3 style={{ color: 'var(--color-dark)', fontSize: '18px', marginBottom: '8px' }}>Sin ingresos en el periodo</h3>
               <p style={{ fontSize: '14px', margin: 0 }}>
                 No se registraron servicios facturados de {formatCategoria(servicioActivo)} en el periodo {periodo}.
               </p>
             </div>
-          )}
-
-          {!cargando && !errorMsg && registrosFiltrados.length > 0 && (
+          ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid var(--light-gray)', backgroundColor: 'var(--bg-color)' }}>
-                    <th style={{ textAlign: 'left', padding: '12px 10px', color: 'var(--color-dark)', fontWeight: '700', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Fecha</th>
-                    <th style={{ textAlign: 'left', padding: '12px 10px', color: 'var(--color-dark)', fontWeight: '700', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Servicio</th>
-                    <th style={{ textAlign: 'right', padding: '12px 10px', color: 'var(--color-dark)', fontWeight: '700', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Horas</th>
-                    <th style={{ textAlign: 'right', padding: '12px 10px', color: 'var(--color-dark)', fontWeight: '700', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Monto</th>
-                    <th style={{ textAlign: 'center', padding: '12px 10px', color: 'var(--color-dark)', fontWeight: '700', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Estado</th>
+                  <tr>
+                    <th style={thStyle}>Fecha</th>
+                    <th style={thStyle}>Servicio</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>Horas</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>Monto</th>
+                    <th style={{ ...thStyle, textAlign: 'center' }}>Estado</th>
                   </tr>
                 </thead>
                 <tbody>
                   {registrosFiltrados.map((r) => (
-                    <tr key={r.id} style={{ borderBottom: '1px solid var(--light-gray)' }}>
-                      <td style={{ padding: '15px 10px', color: 'var(--color-dark)' }}>{formatDate(r.fecha)}</td>
-                      <td style={{ padding: '15px 10px' }}>
+                    <tr key={r.id} style={{ borderBottom: '1px solid var(--light-gray)', transition: 'background 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                      <td style={tdStyle}>{formatDate(r.fecha)}</td>
+                      <td style={tdStyle}>
                         <strong style={{ color: 'var(--color-dark)' }}>{formatCategoria(r.categoria)}</strong>
                       </td>
-                      <td style={{ padding: '15px 10px', color: 'var(--color-dark)', textAlign: 'right' }}>{formatHoras(r.horas)}</td>
-                      <td style={{ padding: '15px 10px', color: 'var(--color-primary)', textAlign: 'right', fontWeight: 'bold' }}>{formatMoney(r.monto)}</td>
-                      <td style={{ padding: '15px 10px', textAlign: 'center' }}>
+                      <td style={{ ...tdStyle, textAlign: 'right' }}>{formatHoras(r.horas)}</td>
+                      <td style={{ ...tdStyle, textAlign: 'right', color: 'var(--color-primary)', fontWeight: 'bold' }}>{formatMoney(r.monto)}</td>
+                      <td style={{ ...tdStyle, textAlign: 'center' }}>
                         <Badge text={r.estado || 'COMPLETADA'} color="success" />
                       </td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr style={{ backgroundColor: 'rgba(4, 201, 166, 0.05)' }}>
-                    <td colSpan={3} style={{ padding: '15px 10px', textAlign: 'right', fontWeight: '700', color: 'var(--color-dark)' }}>
+                  <tr style={{ backgroundColor: 'var(--bg-color)' }}>
+                    <td colSpan={3} style={{ padding: '16px', textAlign: 'right', fontWeight: '800', color: 'var(--color-dark)' }}>
                       Total del periodo
                     </td>
-                    <td style={{ padding: '15px 10px', textAlign: 'right', fontWeight: '900', color: 'var(--color-primary)', fontSize: '16px' }}>
+                    <td style={{ padding: '16px', textAlign: 'right', fontWeight: '900', color: 'var(--color-primary)', fontSize: '16px' }}>
                       {formatMoney(totalPeriodo)}
                     </td>
                     <td></td>
