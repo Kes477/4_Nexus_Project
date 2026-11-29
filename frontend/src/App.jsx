@@ -51,6 +51,7 @@ import AdminPerfil from './pages/admin/AdminPerfil';
 import AdminConfigCarga from './pages/admin/AdminConfigCarga';
 import AdminCheckout from './pages/admin/AdminCheckout';
 import AdminTracking from './pages/admin/AdminTracking';
+import AdminReportes from './pages/admin/AdminReportes';
 
 // PÁGINAS DEL PILOTO
 import PilotoDashboard from './pages/piloto/PilotoDashboard';
@@ -229,8 +230,18 @@ function App() {
               </RutaProtegida>
             }
           />
+            <Route
+            path="reportes"
+            element={
+              <RutaProtegida rol="admin">
+                <AdminReportes />
+              </RutaProtegida>
+            }
+          />
         </Route>
       </Route>
+        
+
 
       {/* RUTAS PRIVADAS DEL PILOTO */}
       <Route element={<RutaProtegida rol="piloto" />}>
