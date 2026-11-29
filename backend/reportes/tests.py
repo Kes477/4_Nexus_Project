@@ -5,14 +5,18 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from alquileres.tests import AlquilerBaseTest
+from alquileres.models import Alquiler
+from alquileres.tests import AlquilerBaseTest, dia
+from inventario.models import EstadoDron
+from reparaciones.models import EquipoCliente, OrdenServicio
+from usuarios.models import PerfilCliente, Tecnico
 from ventas.servicios import crear_pedido_con_precio, pagar_pedido
 
-from .definiciones import ReporteVentas
+from .definiciones import ReporteAlquileres, ReporteInventario, ReporteTaller, ReporteVentas
 
 
 class ReporteBaseTest(AlquilerBaseTest):
-
+  
     def setUp(self):
         super().setUp()
         self.compra = crear_pedido_con_precio(self.cliente, self.dron, Decimal('1000.00'))
@@ -113,3 +117,127 @@ class ReporteAPITests(ReporteBaseTest):
     def test_reporte_que_no_existe(self):
         self.api.force_authenticate(self.admin)
         self.assertEqual(self.api.get(self.url_reporte('inventado')).status_code, 404)
+
+
+############################       3. ALQUILERES       ############################
+
+
+def resumen_de(datos):
+    return {linea['etiqueta']: linea['valor'] for linea in datos['resumen']}
+
+
+class ReporteAlquileresTests(ReporteBaseTest):
+
+    def generar(self):
+        # El alquiler de prueba empieza mañana: el rango tiene que incluirlo
+        return ReporteAlquileres(timezone.localdate(), dia(10)).generar()
+
+    def test_solo_cuenta_los_pagados(self):
+        self.alquilar(5, 6)                       # queda PENDIENTE (sin pagar)
+        datos = self.generar()
+
+        self.assertEqual(len(datos['filas']), 1)
+        resumen = resumen_de(datos)
+        self.assertEqual(resumen['Días alquilados'], 4)
+        self.assertEqual(resumen['Ingresos por alquiler'], Decimal('1800.00'))   # 4 × 450
+
+    def test_marca_los_atrasados_y_sus_cargos(self):
+        cargos = crear_pedido_con_precio(self.cliente, self.dron, Decimal('300.00'))
+        Alquiler.objects.filter(pk=self.alquiler.pk).update(
+            estado=Alquiler.Estado.EN_CURSO, unidad=self.unidades[0],
+            fecha_inicio=dia(-5), fecha_fin=dia(-1), pedido_cargos=cargos,
+        )
+        datos = ReporteAlquileres(dia(-10), dia(0)).generar()
+
+        self.assertEqual(datos['filas'][0]['estado'], 'Atrasado')
+        resumen = resumen_de(datos)
+        self.assertEqual(resumen['Atrasados ahora'], 1)
+        self.assertEqual(resumen['Cargos por retraso o daños'], Decimal('300.00'))
+
+    def test_fuera_del_rango_no_aparece(self):
+        datos = ReporteAlquileres(dia(20), dia(25)).generar()
+        self.assertEqual(datos['filas'], [])
+
+
+############################       4. INVENTARIO       ############################
+
+
+class ReporteInventarioTests(ReporteBaseTest):
+
+    def fila(self, datos, almacen):
+        return next(f for f in datos['filas'] if f['almacen'] == almacen)
+
+    def test_no_usa_fechas_ni_almacenes_inactivos(self):
+        datos = ReporteInventario().generar()
+        self.assertIsNone(datos['desde'])
+        self.assertNotIn('Viejo', [f['almacen'] for f in datos['filas']])
+
+    def test_alertas_y_mantenimiento(self):
+        self.inventario_flota.cantidad_disponible = 0
+        self.inventario_flota.save()
+        unidad = self.unidades[0]
+        unidad.estado = EstadoDron.Estado.MANTENIMIENTO
+        unidad.save()
+
+        datos = ReporteInventario().generar()
+        flota = self.fila(datos, 'Flota de alquiler')
+        self.assertEqual(flota['uso'], 'Alquiler')
+        self.assertEqual(flota['alerta'], 'Sin stock')
+        self.assertEqual(flota['mantenimiento'], 1)
+        self.assertEqual(flota['valor'], Decimal('0.00'))    # la flota no se vende
+        self.assertEqual(resumen_de(datos)['Drones en mantenimiento'], 1)
+
+    def test_valor_de_lo_que_se_vende(self):
+        tegucigalpa = self.fila(ReporteInventario().generar(), 'Tegucigalpa')
+        self.assertEqual(tegucigalpa['uso'], 'Venta')
+        self.assertEqual(tegucigalpa['valor'], self.dron.precio * tegucigalpa['disponible'])
+
+
+############################       5. TALLER       ############################
+
+
+class ReporteTallerTests(ReporteBaseTest):
+
+    def setUp(self):
+        super().setUp()
+        perfil = PerfilCliente.objects.create(usuario=self.cliente)
+        equipo = EquipoCliente.objects.create(cliente=perfil, marca='DJI', modelo='Mavic 3')
+        tecnico = Tecnico.objects.create(
+            usuario=self.crear_usuario('tecnico@nexus.com', '0801199900888'),
+            especialidad_tecnica='Drones',
+        )
+        self.abierta = OrdenServicio.objects.create(
+            equipo=equipo, tecnico=tecnico, descripcion_problema='No enciende',
+        )
+        self.entregada = OrdenServicio.objects.create(
+            equipo=equipo, tecnico=tecnico, descripcion_problema='Hélice rota',
+        )
+        pedido = crear_pedido_con_precio(self.cliente, self.dron, Decimal('1200.00'))
+        pagar_pedido(pedido, 'TARJETA', self.tarjeta('2222'))
+
+        OrdenServicio.objects.filter(pk=self.entregada.pk).update(
+            estado=OrdenServicio.Estado.ENTREGADA, fecha_cierre=timezone.now(),
+            costo=Decimal('1200.00'), pedido=pedido,
+        )
+        OrdenServicio.objects.filter(pk=self.abierta.pk).update(costo=Decimal('800.00'))
+
+    def test_estados_y_cobros(self):
+        resumen = resumen_de(ReporteTaller().generar())
+
+        self.assertEqual(resumen['Órdenes'], 2)
+        self.assertEqual(resumen['Abiertas'], 1)
+        self.assertEqual(resumen['Entregadas'], 1)
+        self.assertEqual(resumen['Cobrado'], Decimal('1200.00'))
+        self.assertEqual(resumen['Por cobrar'], Decimal('800.00'))
+
+    def test_la_reparacion_aparece_en_ventas(self):
+        tipos = [fila['tipo'] for fila in ReporteVentas().generar()['filas']]
+        self.assertIn('Reparación', tipos)
+
+    def test_api_pdf_de_cada_reporte(self):
+        self.api.force_authenticate(self.admin)
+        for clave in ['ventas', 'alquileres', 'inventario', 'taller']:
+            with self.subTest(clave=clave):
+                respuesta = self.api.get(self.url_reporte(clave), {'formato': 'pdf'})
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertTrue(respuesta.content.startswith(b'%PDF'))
