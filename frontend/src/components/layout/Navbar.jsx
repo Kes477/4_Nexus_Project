@@ -1,14 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, User, LogOut, LayoutDashboard, FileText, CreditCard, Plane, MessageSquare, Navigation, Sun, Moon, Package, Wrench, Bell, Check, Trash2, X, AlertTriangle, ShieldCheck, ThumbsUp, ShoppingCart, Home, Users, Mail, History, Globe, Tag, Receipt, Star, ClipboardList, Workflow, BookOpen, Shield, BarChart3, } from 'lucide-react';
-
-import { Button } from '../ui';
+import {
+  ChevronDown, User, LogOut, LayoutDashboard, CreditCard, Plane, MessageSquare,
+  Navigation, Sun, Moon, Package, Wrench, Bell, Check, Trash2, X, AlertTriangle,
+  ShieldCheck, ThumbsUp, ShoppingCart, Home, Users, Mail, History, Tag, Receipt,
+  Star, ClipboardList, Workflow, BookOpen, Shield, Briefcase, Headset,
+  ClipboardCheck, Layers, Box, Palette, BarChart3
+} from 'lucide-react';
+import { Button, Modal } from '../ui';
 import { useSesion } from '../../hooks/useSesion';
 import { obtenerPaneles } from '../../config/paneles';
 
 import {
-    PERMISOS_PANEL_GESTION,
-    PERMISOS_MENU_ADMIN
+  PERMISOS_PANEL_GESTION,
+  PERMISOS_MENU_ADMIN
 } from '../../config/permisos';
 
 import { useCarrito } from '../../hooks/useCarrito';
@@ -16,17 +21,48 @@ import { useTheme } from '../../context/useTheme';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
+const PALETAS_POR_MODO = {
+  light: [
+    { id: 'default', nombre: 'Nexus Clásico', preview: '#04c9a6', acento: '#04c9a6' },
+    { id: 'oceano', nombre: 'Océano', preview: 'linear-gradient(135deg, #0ea5e9 0%, #2dd2f6 100%)', acento: '#0ea5e9' },
+    { id: 'zafiro', nombre: 'Zafiro', preview: 'linear-gradient(135deg, #2c365e 0%, #43538c 100%)', acento: '#2c365e' },
+    { id: 'glaciar', nombre: 'Glaciar', preview: 'linear-gradient(135deg, #0891b2 0%, #04c9a6 100%)', acento: '#0891b2' },
+    { id: 'brisa', nombre: 'Brisa Menta', preview: 'linear-gradient(135deg, #0d9488 0%, #04c9a6 100%)', acento: '#0d9488' },
+    { id: 'niebla', nombre: 'Niebla Lunar', preview: 'linear-gradient(135deg, #2c3e50 0%, #5f7995 100%)', acento: '#435e79' },
+    { id: 'aurora', nombre: 'Aurora Vivid', preview: 'linear-gradient(135deg, #af6dff 0%, #ff64b4 100%)', acento: '#9333ea' },
+    { id: 'atardecer', nombre: 'Atardecer', preview: 'linear-gradient(135deg, #f97316 0%, #ec4899 60%, #7c3aed 100%)', acento: '#ea580c' },
+    { id: 'ororosa', nombre: 'Oro Rosa', preview: 'linear-gradient(135deg, #f59e0b 0%, #f472b6 55%, #c084fc 100%)', acento: '#d9468f' },
+    { id: 'indigo', nombre: 'Índigo Glow', preview: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', acento: '#6366f1' },
+    { id: 'lavanda', nombre: 'Lavanda Cósmica', preview: 'linear-gradient(135deg, #a99bf7 0%, #8b5cf6 50%, #581c87 100%)', acento: '#7c3aed' },
+    { id: 'coral', nombre: 'Coral Suave', preview: 'linear-gradient(135deg, #f97316 0%, #f02558 100%)', acento: '#f97316' },
+  ],
+  dark: [
+    { id: 'default', nombre: 'Nexus Clásico', preview: '#04c9a6', acento: '#04c9a6' },
+    { id: 'abismo', nombre: 'Abismo Teal', preview: 'linear-gradient(135deg, #0e5e6f 0%, #04c9a6 100%)', acento: '#14b8a6' },
+    { id: 'ciber', nombre: 'Ciber Cian', preview: 'linear-gradient(135deg, #0284c7 0%, #2dd2f6 100%)', acento: '#2dd2f6' },
+    { id: 'noche', nombre: 'Azul Noche', preview: 'linear-gradient(135deg, #2c365e 0%, #0ea5e9 100%)', acento: '#38bdf8' },
+    { id: 'pizarra', nombre: 'Pizarra Menta', preview: 'linear-gradient(135deg, #0d9488 0%, #10b981 100%)', acento: '#10b981' },
+    { id: 'niebla', nombre: 'Niebla Lunar', preview: 'linear-gradient(135deg, #3a506b 0%, #5f7995 100%)', acento: '#6c8aad' },
+    { id: 'aurora', nombre: 'Aurora Neón', preview: 'linear-gradient(135deg, #af6dff 0%, #ff64b4 100%)', acento: '#c084fc' },
+    { id: 'atardecer', nombre: 'Ocaso Ámbar', preview: 'linear-gradient(135deg, #f97316 0%, #ec4899 60%, #9333ea 100%)', acento: '#fb923c' },
+    { id: 'ororosa', nombre: 'Rosa Dorado', preview: 'linear-gradient(135deg, #fbbf24 0%, #f472b6 55%, #c084fc 100%)', acento: '#f472b6' },
+    { id: 'indigo', nombre: 'Índigo Eléctrico', preview: 'linear-gradient(135deg, #6366f1 0%, #a78bfa 100%)', acento: '#818cf8' },
+    { id: 'lavanda', nombre: 'Lavanda Estelar', preview: 'linear-gradient(135deg, #a99bf7 0%, #8b5cf6 50%, #6d28d9 100%)', acento: '#a78bfa' },
+    { id: 'coral', nombre: 'Coral Neón', preview: 'linear-gradient(135deg, #fb923c 0%, #f02558 100%)', acento: '#fb923c' },
+  ],
+};
+
 const publicNavItems = [
   { id: 'inicio', label: 'Inicio', dedicatedPath: null, icono: Home },
   { id: 'nosotros', label: 'Nosotros', dedicatedPath: null, icono: Users },
   {
     id: 'catalogo',
     label: 'Catálogo',
-    icono: Package,
+    icono: Layers,
     submenu: [
       { id: 'equipos', label: 'Drones', dedicatedPath: '/catalog', icono: Plane },
       { id: 'suscripciones', label: 'Suscripciones', dedicatedPath: '/suscription', icono: CreditCard },
-      { id: 'servicios', label: 'Servicios', dedicatedPath: '/services', icono: Wrench },
+      { id: 'servicios', label: 'Servicios', dedicatedPath: '/services', icono: Briefcase },
     ],
   },
   { id: 'proceso', label: 'Proceso', dedicatedPath: null, icono: Workflow },
@@ -40,10 +76,10 @@ const menusPorRol = {
     opciones: [
       { ruta: 'drones', nombre: 'Drones', icono: Plane },
       { ruta: 'suscripciones', nombre: 'Suscripciones', icono: CreditCard },
-      { ruta: 'servicios', nombre: 'Servicios', icono: FileText },
-      { ruta: 'equipos', nombre: 'Mis equipos', icono: Package },
+      { ruta: 'servicios', nombre: 'Servicios', icono: Briefcase },
+      { ruta: 'equipos', nombre: 'Mis equipos', icono: Box },
       { ruta: 'reparaciones', nombre: 'Mis reparaciones', icono: Wrench },
-      { ruta: 'historial-reparaciones', nombre: 'Historial de reparaciones', icono: History },
+      { ruta: 'historial-reparaciones', nombre: 'Historial de reparaciones', icono: ClipboardCheck },
       { ruta: 'historial', nombre: 'Historial de servicios', icono: History },
     ],
   },
@@ -53,7 +89,7 @@ const menusPorRol = {
     opciones: [
       { ruta: 'usuarios', nombre: 'Usuarios', icono: Users },
       { ruta: 'roles', nombre: 'Roles y permisos', icono: Shield },
-      { ruta: 'operaciones', nombre: 'Productos', icono: Globe },
+      { ruta: 'operaciones', nombre: 'Productos', icono: Package },
       { ruta: 'reparaciones', nombre: 'Reparaciones', icono: Wrench },
       { ruta: 'precios', nombre: 'Precios', icono: Tag },
       { ruta: 'historial', nombre: 'Historial', icono: History },
@@ -79,6 +115,14 @@ const menusPorRol = {
   },
 };
 
+const ESTADOS_MISION_CLIENTE = {
+  ACEPTADA: { title: 'Solicitud aceptada', type: 'aprobacion' },
+  EN_CURSO: { title: 'Servicio en curso', type: 'licencia' },
+  COMPLETADA: { title: 'Servicio completado', type: 'aprobacion' },
+  RECHAZADA: { title: 'Solicitud rechazada', type: 'alerta' },
+  CANCELADA: { title: 'Servicio cancelado', type: 'alerta' },
+};
+
 const Navbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -89,6 +133,7 @@ const Navbar = () => {
   const catalogMenuRef = useRef(null);
   const [isUserOpen, setIsUserOpen] = useState(false);
   const userMenuRef = useRef(null);
+  const [isDesignModalOpen, setIsDesignModalOpen] = useState(false);
 
   const [hoveredPath, setHoveredPath] = useState(null);
   const [isThemeHovered, setIsThemeHovered] = useState(false);
@@ -99,9 +144,17 @@ const Navbar = () => {
   const [eliminadasIds, setEliminadasIds] = useState([]);
   const [filtroNotif, setFiltroNotif] = useState('todas');
 
-  const prevMisionesRef = useRef([]);
+  const prevNotifsRef = useRef([]);
 
   const { theme, toggleTheme } = useTheme();
+  const isLight = theme === 'light';
+
+  const [paletaLight, setPaletaLight] = useState(
+    () => localStorage.getItem('nexus_palette_light') || 'default'
+  );
+  const [paletaDark, setPaletaDark] = useState(
+    () => localStorage.getItem('nexus_palette_dark') || 'default'
+  );
 
   const {
     usuario,
@@ -151,15 +204,15 @@ const Navbar = () => {
         ...menuOriginal,
         opciones: menuOriginal.opciones.filter(opcion => {
           if (opcion.ruta === 'inventario') {
-                    return tieneAlgunPermiso([
-                        'inventario.view_almacen',
-                        'inventario.view_inventario',
-                        'inventario.view_movimientoinventario',
-                        'inventario.view_estadodron'
-                    ]);
-                }
+            return tieneAlgunPermiso([
+              'inventario.view_almacen',
+              'inventario.view_inventario',
+              'inventario.view_movimientoinventario',
+              'inventario.view_estadodron'
+            ]);
+          }
 
-                const permiso = PERMISOS_MENU_ADMIN[opcion.ruta];
+          const permiso = PERMISOS_MENU_ADMIN[opcion.ruta];
           if (permiso) {
             return tienePermiso(permiso);
           }
@@ -184,7 +237,26 @@ const Navbar = () => {
 
   const isLanding = location.pathname === '/';
 
-  const isLight = theme === 'light';
+  const paletaActiva = isLight ? paletaLight : paletaDark;
+  const paletasDisponibles = isLight ? PALETAS_POR_MODO.light : PALETAS_POR_MODO.dark;
+
+  useEffect(() => {
+    if (usuario?.id && paletaActiva !== 'default') {
+      document.documentElement.setAttribute('data-palette', paletaActiva);
+    } else {
+      document.documentElement.removeAttribute('data-palette');
+    }
+  }, [usuario?.id, paletaActiva, theme]);
+
+  const seleccionarPaleta = (paletaId) => {
+    if (isLight) {
+      setPaletaLight(paletaId);
+      localStorage.setItem('nexus_palette_light', paletaId);
+    } else {
+      setPaletaDark(paletaId);
+      localStorage.setItem('nexus_palette_dark', paletaId);
+    }
+  };
 
   useEffect(() => {
     if (!isUserOpen) return;
@@ -262,7 +334,7 @@ const Navbar = () => {
           setLeidasIds(parsedLeidas);
           setEliminadasIds(parsedEliminadas);
           setNotificaciones([]);
-          prevMisionesRef.current = [];
+          prevNotifsRef.current = [];
         }
       }, 0);
     } else {
@@ -271,7 +343,7 @@ const Navbar = () => {
           setLeidasIds([]);
           setEliminadasIds([]);
           setNotificaciones([]);
-          prevMisionesRef.current = [];
+          prevNotifsRef.current = [];
         }
       }, 0);
     }
@@ -280,68 +352,212 @@ const Navbar = () => {
   }, [usuario?.id]);
 
   useEffect(() => {
-    if (userRole !== 'piloto' || !usuario?.id) {
+    if (!usuario?.id || !isDashboard) {
       const timer = setTimeout(() => setNotificaciones([]), 0);
       return () => clearTimeout(timer);
     }
 
+    prevNotifsRef.current = [];
+
     const fetchNotificaciones = async (isInitial = false) => {
       try {
         const token = localStorage.getItem('access_token');
-        const response = await fetch(`${API_URL}/pilotos/misiones/?estado=PENDIENTE`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        if (!token) return;
 
+        const headers = { Authorization: `Bearer ${token}` };
         let notifs = [];
 
-        if (response.ok) {
-          const data = await response.json();
-          const misionesPendientes = Array.isArray(data) ? data : (data.results || []);
+        if (userRole === 'piloto') {
+          const response = await fetch(`${API_URL}/pilotos/misiones/?estado=PENDIENTE`, { headers });
+          if (response.ok) {
+            const data = await response.json();
+            const misionesPendientes = Array.isArray(data) ? data : (data.results || []);
 
-          const misMisiones = misionesPendientes.filter(m => {
-             const pilotId = m.piloto_id || m.piloto || m.id_piloto;
-             if (pilotId) return pilotId === usuario.id;
-             return true;
-          });
+            const misMisiones = misionesPendientes.filter(m => {
+              const pilotId = m.piloto_id || m.piloto || m.id_piloto;
+              if (pilotId) return pilotId === usuario.id;
+              return true;
+            });
 
-          notifs = misMisiones
-            .filter(m => !eliminadasIds.includes(`mision-${m.id}`))
-            .map(m => ({
+            notifs = misMisiones.map(m => ({
               id: `mision-${m.id}`,
               type: 'aprobacion',
               title: 'Nueva misión asignada',
               detail: `${m.categoria} en ${m.ubicacion}`,
               time: m.fecha_creacion || new Date().toISOString(),
-              link: `${basePath}/misiones?id=${m.id}`
+              link: `${basePath}/misiones?id=${m.id}`,
             }));
+          }
+        } else if (userRole === 'cliente') {
+          const [misionesResp, ordenesResp] = await Promise.all([
+            fetch(`${API_URL}/pilotos/misiones/?vista=cliente`, { headers }).catch(() => null),
+            fetch(`${API_URL}/reparaciones/ordenes/`, { headers }).catch(() => null),
+          ]);
+
+          if (misionesResp && misionesResp.ok) {
+            const data = await misionesResp.json();
+            const misiones = Array.isArray(data) ? data : (data.results || []);
+
+            misiones
+              .filter(m => m.estado && m.estado !== 'PENDIENTE')
+              .forEach(m => {
+                const info = ESTADOS_MISION_CLIENTE[m.estado] || {
+                  title: 'Actualización de servicio',
+                  type: 'aprobacion',
+                };
+                const detallePiloto = m.piloto_nombre ? ` · Piloto: ${m.piloto_nombre}` : '';
+                notifs.push({
+                  id: `cliente-mision-${m.id}-${m.estado}`,
+                  type: info.type,
+                  title: info.title,
+                  detail: `${m.categoria || 'Servicio'} en ${m.ubicacion || 'ubicación'}${detallePiloto}`,
+                  time: m.fecha_cierre || m.fecha_creacion || new Date().toISOString(),
+                  link: `${basePath}/servicios`,
+                });
+              });
+          }
+
+          if (ordenesResp && ordenesResp.ok) {
+            const data = await ordenesResp.json();
+            const ordenes = Array.isArray(data) ? data : (data.results || []);
+
+            ordenes.forEach(o => {
+              const estado = String(o.estado_display || o.estado || 'Actualizada');
+              notifs.push({
+                id: `cliente-orden-${o.id}-${estado}`,
+                type: 'mantenimiento',
+                title: 'Estado de reparación',
+                detail: `Orden #${o.id} · ${estado}`,
+                time: o.fecha_actualizacion || o.fecha_creacion || o.created_at || new Date().toISOString(),
+                link: `${basePath}/reparaciones`,
+              });
+            });
+          }
+        } else if (userRole === 'admin') {
+          const [solicitudesResp, ordenesResp] = await Promise.all([
+            fetch(`${API_URL}/gestion/solicitudes-piloto/`, { headers }).catch(() => null),
+            fetch(`${API_URL}/reparaciones/ordenes/`, { headers }).catch(() => null),
+          ]);
+
+          if (solicitudesResp && solicitudesResp.ok) {
+            const data = await solicitudesResp.json();
+            const solicitudes = Array.isArray(data) ? data : (data.results || []);
+
+            solicitudes.forEach(s => {
+              const detalle = s.usuario_nombre || s.usuario_email || s.numero_licencia_aeronautica || `Solicitud #${s.id}`;
+              notifs.push({
+                id: `admin-solicitud-${s.id}`,
+                type: 'licencia',
+                title: 'Solicitud de rol Piloto',
+                detail: `${detalle}`,
+                time: s.fecha_solicitud || new Date().toISOString(),
+                link: `${basePath}/usuarios`,
+              });
+            });
+          }
+
+          if (ordenesResp && ordenesResp.ok) {
+            const data = await ordenesResp.json();
+            const ordenes = Array.isArray(data) ? data : (data.results || []);
+
+            ordenes
+              .filter(o => {
+                const estado = String(o.estado || '').toUpperCase();
+                return !o.tecnico && !o.tecnico_id && !['COMPLETADA', 'ENTREGADA', 'CANCELADA', 'CERRADA'].includes(estado);
+              })
+              .forEach(o => {
+                notifs.push({
+                  id: `admin-orden-${o.id}`,
+                  type: 'mantenimiento',
+                  title: 'Reparación sin técnico asignado',
+                  detail: `Orden #${o.id}${o.estado ? ` · ${o.estado}` : ''}`,
+                  time: o.fecha_creacion || o.created_at || new Date().toISOString(),
+                  link: `${basePath}/reparaciones`,
+                });
+              });
+          }
+        } else if (userRole === 'tecnico') {
+          const ordenesResp = await fetch(`${API_URL}/reparaciones/ordenes/`, { headers });
+          if (ordenesResp.ok) {
+            const data = await ordenesResp.json();
+            const ordenes = Array.isArray(data) ? data : (data.results || []);
+
+            ordenes
+              .filter(o => {
+                const estado = String(o.estado || '').toUpperCase();
+                return !['COMPLETADA', 'ENTREGADA', 'CANCELADA', 'CERRADA'].includes(estado);
+              })
+              .forEach(o => {
+                const estado = String(o.estado_display || o.estado || 'Asignada');
+                notifs.push({
+                  id: `tecnico-orden-${o.id}-${estado}`,
+                  type: 'mantenimiento',
+                  title: 'Orden de reparación asignada',
+                  detail: `Orden #${o.id} · ${estado}`,
+                  time: o.fecha_actualizacion || o.fecha_creacion || o.created_at || new Date().toISOString(),
+                  link: `${basePath}/ordenes`,
+                });
+              });
+          }
         }
 
-        if (!isInitial) {
-          const prevIds = prevMisionesRef.current;
-          const nuevasMisiones = notifs.filter(n => n.type === 'aprobacion' && !prevIds.includes(n.id));
+        if (!mostrarGestion || esAdministrador) {
+          const mensajesResp = await fetch(`${API_URL}/mensajeria/messages/`, { headers }).catch(() => null);
+          if (mensajesResp && mensajesResp.ok) {
+            const data = await mensajesResp.json();
+            const mensajes = Array.isArray(data) ? data : (data.results || []);
 
-          if (nuevasMisiones.length > 0) {
+            mensajes
+              .filter(m => {
+                if (m.is_read === true) return false;
+                const senderId = typeof m.sender === 'object' ? m.sender?.id : (m.sender_id ?? m.sender);
+                return senderId !== usuario.id;
+              })
+              .forEach(m => {
+                const texto = String(m.content || '').trim();
+                const resumen = texto.length > 65 ? `${texto.slice(0, 65)}...` : (texto || 'Tienes un mensaje nuevo en soporte');
+                notifs.push({
+                  id: `soporte-msg-${m.id}`,
+                  type: 'mensaje',
+                  title: 'Nuevo mensaje de soporte',
+                  detail: resumen,
+                  time: m.timestamp || m.created_at || new Date().toISOString(),
+                  link: `${basePath}/soporte`,
+                });
+              });
+          }
+        }
+
+        const visibles = notifs.filter(n => !eliminadasIds.includes(n.id));
+
+        if (!isInitial) {
+          const prevIds = prevNotifsRef.current;
+          const nuevas = visibles.filter(n => !prevIds.includes(n.id));
+
+          if (nuevas.length > 0) {
             const audio = new Audio('https://cdn.pixabay.com/download/audio/2021/08/04/audio_bb630cc098.mp3?filename=bell-notification-9585.mp3');
             audio.volume = 1.0;
             audio.play().catch(() => {});
           }
         }
 
-        prevMisionesRef.current = notifs.filter(n => n.type === 'aprobacion').map(n => n.id);
-        setNotificaciones(notifs);
+        prevNotifsRef.current = visibles.map(n => n.id);
+        setNotificaciones(visibles);
       } catch (error) {
-        console.error("Error al cargar notificaciones", error);
+        console.error('Error al cargar notificaciones', error);
       }
     };
 
     fetchNotificaciones(true);
 
     const intervalId = setInterval(() => {
-      fetchNotificaciones(false);
-    }, 5000);
+      if (document.visibilityState === 'visible') {
+        fetchNotificaciones(false);
+      }
+    }, 10000);
 
     return () => clearInterval(intervalId);
-  }, [userRole, usuario?.id, basePath, eliminadasIds]);
+  }, [userRole, usuario?.id, basePath, eliminadasIds, isDashboard, mostrarGestion, esAdministrador]);
 
   const actualizarLeidas = (nuevasLeidas) => {
     setLeidasIds(nuevasLeidas);
@@ -399,6 +615,7 @@ const Navbar = () => {
   const handleLinkClick = (link, notifId, e) => {
     e.preventDefault();
     marcarIndividualComoLeida(notifId, e);
+    setIsNotifOpen(false);
     navigate(link);
   };
 
@@ -420,6 +637,7 @@ const Navbar = () => {
       case 'alerta': return { Icon: AlertTriangle, color: 'var(--color-danger)', bg: 'rgba(240, 37, 88, 0.1)' };
       case 'mantenimiento': return { Icon: Wrench, color: 'var(--color-warning)', bg: 'rgba(241, 190, 38, 0.1)' };
       case 'licencia': return { Icon: ShieldCheck, color: 'var(--color-info)', bg: 'rgba(45, 210, 246, 0.1)' };
+      case 'mensaje': return { Icon: MessageSquare, color: 'var(--color-primary)', bg: 'var(--primary-soft)' };
       default: return { Icon: Bell, color: 'var(--text-light)', bg: 'rgba(0,0,0,0.05)' };
     }
   };
@@ -449,11 +667,9 @@ const Navbar = () => {
         ? 'var(--color-primary)'
         : 'var(--text-light)',
     background:
-      location.pathname === path
-        ? 'rgba(4, 201, 166, 0.1)'
-        : hoveredPath === path
-          ? 'rgba(4, 201, 166, 0.05)'
-          : 'transparent',
+      location.pathname === path || hoveredPath === path
+        ? 'var(--primary-soft)'
+        : 'transparent',
     transition: 'all 0.2s ease',
     border: 'none',
     cursor: 'pointer',
@@ -545,7 +761,7 @@ const Navbar = () => {
   };
 
   const filterBtnStyle = (isActive) => ({
-    background: isActive ? 'rgba(4, 201, 166, 0.1)' : 'none',
+    background: isActive ? 'var(--primary-soft)' : 'none',
     border: 'none',
     color: isActive ? 'var(--color-primary)' : 'var(--text-light)',
     fontSize: '11px',
@@ -711,15 +927,15 @@ const Navbar = () => {
             background: transparent;
         }
         .custom-scroll::-webkit-scrollbar-thumb {
-            background: rgba(4, 201, 166, 0.3);
+            background: var(--primary-shadow);
             border-radius: 10px;
         }
         .custom-scroll::-webkit-scrollbar-thumb:hover {
-            background: rgba(4, 201, 166, 0.6);
+            background: var(--color-primary);
         }
         .custom-scroll {
             scrollbar-width: thin;
-            scrollbar-color: rgba(4, 201, 166, 0.3) transparent;
+            scrollbar-color: var(--primary-shadow) transparent;
         }
       `}</style>
       <nav className="navbar">
@@ -803,7 +1019,7 @@ const Navbar = () => {
                   onMouseEnter={() => setHoveredPath(`${basePath}/soporte`)}
                   onMouseLeave={() => setHoveredPath(null)}
                 >
-                  <MessageSquare size={18} />
+                  <Headset size={18} />
                   Soporte
                 </Link>
               )}
@@ -832,7 +1048,7 @@ const Navbar = () => {
                 justifyContent: 'center',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                background: isThemeHovered ? 'rgba(4, 201, 166, 0.05)' : 'var(--bg-color)',
+                background: isThemeHovered ? 'var(--primary-soft)' : 'var(--bg-color)',
                 border: isThemeHovered ? '1px solid var(--color-primary)' : '1px solid var(--light-gray)',
                 color: isThemeHovered ? 'var(--color-primary)' : 'var(--color-dark)',
                 padding: 0
@@ -880,7 +1096,7 @@ const Navbar = () => {
                 style={{
                   width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                   cursor: 'pointer', transition: 'all 0.2s ease', padding: 0,
-                  background: isNotifOpen ? 'rgba(4, 201, 166, 0.1)' : 'var(--bg-color)',
+                  background: isNotifOpen ? 'var(--primary-soft)' : 'var(--bg-color)',
                   border: isNotifOpen ? '1px solid var(--color-primary)' : '1px solid var(--light-gray)',
                   color: isNotifOpen ? 'var(--color-primary)' : 'var(--color-dark)',
                   position: 'relative'
@@ -935,7 +1151,7 @@ const Navbar = () => {
                         const isLeida = leidasIds.includes(notif.id);
                         const { Icon: NotifIcon, color: iconColor, bg: iconBg } = getNotifStyle(notif.type);
                         return (
-                          <div key={notif.id} style={{ padding: '16px', borderBottom: '1px solid var(--light-gray)', backgroundColor: isLeida ? 'var(--white)' : 'rgba(4, 201, 166, 0.02)', opacity: isLeida ? 0.7 : 1, display: 'flex', gap: '12px' }}>
+                          <div key={notif.id} style={{ padding: '16px', borderBottom: '1px solid var(--light-gray)', backgroundColor: isLeida ? 'var(--white)' : 'var(--primary-soft)', opacity: isLeida ? 0.7 : 1, display: 'flex', gap: '12px' }}>
                             <div style={{ background: iconBg, color: iconColor, width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                               <NotifIcon size={18} />
                             </div>
@@ -1009,7 +1225,7 @@ const Navbar = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '10px',
-                  background: hoveredPath === 'user' ? 'rgba(4, 201, 166, 0.05)' : 'var(--bg-color)',
+                  background: hoveredPath === 'user' ? 'var(--primary-soft)' : 'var(--bg-color)',
                   border: hoveredPath === 'user' ? '1px solid var(--color-primary)' : '1px solid var(--light-gray)',
                   padding: '4px 16px 4px 6px',
                   borderRadius: '24px',
@@ -1019,7 +1235,7 @@ const Navbar = () => {
               >
                 <div
                   style={{
-                    background: usuario?.foto_perfil_url ? 'transparent' : 'var(--color-primary)',
+                    background: usuario?.foto_perfil_url ? 'transparent' : 'var(--btn-gradient)',
                     color: 'white',
                     width: '40px',
                     height: '40px',
@@ -1075,35 +1291,35 @@ const Navbar = () => {
                   }}
                 >
                   {panelesDisponibles.length > 1 && (
-                  <>
-                    <span style={{
+                    <>
+                      <span style={{
                         padding: '8px 16px',
                         fontSize: '12px',
                         color: 'var(--text-light)'
-                    }}>
+                      }}>
                         Cambiar panel de trabajo
-                    </span>
+                      </span>
 
-                    {panelesDisponibles.map(panel => (
+                      {panelesDisponibles.map(panel => (
                         <Link
-                            key={panel.id}
-                            to={panel.ruta}
-                            onClick={cerrarMenus}
-                            style={linkStyle(panel.ruta)}
+                          key={panel.id}
+                          to={panel.ruta}
+                          onClick={cerrarMenus}
+                          style={linkStyle(panel.ruta)}
                         >
-                            {panel.id === userRole
-                                ? <Check size={16} />
-                                : <LayoutDashboard size={16} />}
-                            {panel.nombre}
+                          {panel.id === userRole
+                            ? <Check size={16} />
+                            : <LayoutDashboard size={16} />}
+                          {panel.nombre}
                         </Link>
-                    ))}
+                      ))}
 
-                    <hr style={{
+                      <hr style={{
                         border: 'none',
                         borderTop: '1px solid var(--light-gray)'
-                    }} />
-                  </>
-                )}
+                      }} />
+                    </>
+                  )}
 
                   <Link
                     to={`${basePath}/perfil`}
@@ -1125,6 +1341,23 @@ const Navbar = () => {
                     {isLight ? <Moon size={16} /> : <Sun size={16} />}
                     {isLight ? 'Modo Oscuro' : 'Modo Claro'}
                   </button>
+
+                  {usuario && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsUserOpen(false);
+                        setIsDesignModalOpen(true);
+                      }}
+                      onMouseEnter={() => setHoveredPath('design-modal')}
+                      onMouseLeave={() => setHoveredPath(null)}
+                      style={linkStyle('design-modal')}
+                    >
+                      <Palette size={16} />
+                      Diseño
+                    </button>
+                  )}
 
                   <hr
                     style={{
@@ -1169,6 +1402,126 @@ const Navbar = () => {
           )}
         </div>
       </nav>
+
+      <Modal
+        isOpen={isDesignModalOpen}
+        onClose={() => setIsDesignModalOpen(false)}
+        title="Aspecto de componentes"
+        style={{ width: '860px', maxWidth: '95vw', maxHeight: 'none', overflow: 'visible' }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', overflow: 'visible' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-light)' }}>
+              Selecciona el estilo de color para botones y componentes.
+            </p>
+            <Button
+              variant="outline-dark"
+              size="sm"
+              onClick={toggleTheme}
+              style={{
+                width: '130px',
+                justifyContent: 'center',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '5px 12px',
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {isLight ? <Moon size={13} /> : <Sun size={13} />}
+              {isLight ? 'Modo Oscuro' : 'Modo Claro'}
+            </Button>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gap: '10px',
+            }}
+          >
+            {paletasDisponibles.map((p) => {
+              const seleccionada = paletaActiva === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => seleccionarPaleta(p.id)}
+                  style={{
+                    background: 'var(--bg-color)',
+                    border: seleccionada ? `2px solid ${p.acento}` : '1px solid var(--light-gray)',
+                    borderRadius: '10px',
+                    padding: '8px 10px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    textAlign: 'left',
+                    transition: 'border-color 0.15s ease',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '100%',
+                      height: '28px',
+                      borderRadius: '6px',
+                      background: p.preview,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'flex-end',
+                      padding: '4px 6px',
+                    }}
+                  >
+                    {seleccionada && (
+                      <span
+                        style={{
+                          width: '18px',
+                          height: '18px',
+                          borderRadius: '50%',
+                          background: 'rgba(0, 0, 0, 0.28)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Check size={11} color="#ffffff" strokeWidth={3} />
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <span
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        color: 'var(--color-dark)',
+                        lineHeight: '1.2',
+                      }}
+                    >
+                      {p.nombre}
+                    </span>
+                    <span
+                      style={{
+                        width: '9px',
+                        height: '9px',
+                        borderRadius: '50%',
+                        background: p.acento,
+                        flexShrink: 0,
+                      }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '4px' }}>
+            <Button variant="primary" size="sm" onClick={() => setIsDesignModalOpen(false)}>
+              Listo
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 };
