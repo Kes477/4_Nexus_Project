@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Modal } from '../ui';
 import { consultarPermisosUsuario } from '../../api/usuariosService';
-import { ETIQUETAS_PERMISOS } from '../../config/permisos';
+import { obtenerEtiquetaPermiso } from '../../config/permisos';
 
 const estiloTarjeta = {
     flex: 1,
@@ -29,7 +29,7 @@ export default function PermisosUsuarioModal({ usuario, onClose }) {
         if (!lista || lista.length === 0) return <p style={{ color: 'var(--text-light)', margin: 0 }}>Ninguno</p>;
         return (
             <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: 'var(--text-light)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-                {lista.map(p => <li key={p}>{ETIQUETAS_PERMISOS[p] || p}</li>)}
+                {lista.map(p => <li key={p}>{obtenerEtiquetaPermiso(p)}</li>)}
             </ul>
         );
     };
@@ -60,12 +60,12 @@ export default function PermisosUsuarioModal({ usuario, onClose }) {
                         </div>
 
                         <div>
-                            <h4 style={{ borderBottom: '1px solid var(--light-gray)', paddingBottom: '5px', margin: '0 0 10px 0' }}>Permisos Efectivos</h4>
+                            <h4 style={{ borderBottom: '1px solid var(--light-gray)', paddingBottom: '5px', margin: '0 0 10px 0' }}>Permisos efectivos</h4>
                             {renderLista(datos.permisos_efectivos)}
                         </div>
 
                         <div>
-                            <h4 style={{ borderBottom: '1px solid var(--light-gray)', paddingBottom: '5px', margin: '0 0 10px 0' }}>Permisos Heredados (Roles)</h4>
+                            <h4 style={{ borderBottom: '1px solid var(--light-gray)', paddingBottom: '5px', margin: '0 0 10px 0' }}>Permisos heredados de roles</h4>
                             {renderLista(datos.permisos_heredados)}
                         </div>
                     </>

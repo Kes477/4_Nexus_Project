@@ -20,13 +20,56 @@ class InventarioSerializer(serializers.ModelSerializer):
                   'ubicacion_pasillo']
         read_only_fields = ['cantidad_disponible', 'cantidad_reservada']
 
+class RegistroInventarioSerializer(InventarioSerializer):
+    def validate(self, attrs):
+        from catalogo.models import Producto
+
+        almacen = attrs['almacen']
+        variante = attrs['variante']
+
+        if not almacen.activo:
+            raise serializers.ValidationError({
+                'almacen': 'El almacén debe estar activo.'
+            })
+
+        if variante.producto.tipo_producto != Producto.Tipo.ARTICULO:
+            raise serializers.ValidationError({
+                'variante': 'Solo se permiten artículos físicos.'
+            })
+
+        if Inventario.objects.filter(
+            almacen=almacen, variante=variante
+        ).exists():
+            raise serializers.ValidationError(
+                'La variante ya existe en este almacén.'
+            )
+
+        return attrs
+
+
 class MovimientoInventarioSerializer(serializers.ModelSerializer):
+
+    producto = serializers.CharField(
+        source='inventario.variante.producto.nombre',
+        read_only=True
+    )
+
+    sku = serializers.CharField(
+        source='inventario.variante.sku',
+        read_only=True
+    )
+
+    almacen_nombre = serializers.CharField(
+        source='inventario.almacen.nombre',
+        read_only=True
+    )
+
     tipo_display = serializers.CharField(source = 'get_tipo_display', read_only = True)
     usuario = serializers.StringRelatedField()
 
     class Meta:
         model = MovimientoInventario
-        fields = ['id', 'inventario', 'tipo', 'tipo_display', 'cantidad',
+        fields = ['producto', 'sku', 'almacen_nombre', 'id', 'inventario', 'tipo', 'tipo_display', 'cantidad',
                   'motivo', 'usuario', 'fecha']
 
 class EntradaSerializer(serializers.Serializer):

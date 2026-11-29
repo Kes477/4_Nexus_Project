@@ -8,6 +8,13 @@ Tipo = MovimientoInventario.Tipo
 def _bloquear(inventario): #Vuelve a leer inventario y bloquea su fila hasta que termine la transaccion
     return Inventario.objects.select_for_update().get(pk=inventario.pk)
 
+def _validar_almacen_activo(inventario):
+    if not inventario.almacen.activo:
+        raise ValidationError(
+            'No se permiten nuevas operaciones sobre un almacén inactivo.'
+        )
+
+
 def _validar_cantidad(cantidad):
     if cantidad <=0:
         raise ValidationError('La cantidad debe ser mayor que cero')
@@ -26,6 +33,7 @@ def _registrar_movimiento(inventario, tipo, cantidad, usuario, motivo):
 def registrar_entrada(inventario, cantidad, usuario=None, motivo =''): #Llegan unidades nuevas a almacen
     _validar_cantidad(cantidad)
     inventario = _bloquear(inventario)
+    _validar_almacen_activo(inventario)
 
     inventario.cantidad_disponible += cantidad
     inventario.save(update_fields=['cantidad_disponible'])
@@ -37,6 +45,7 @@ def registrar_entrada(inventario, cantidad, usuario=None, motivo =''): #Llegan u
 def reservar_stock(inventario, cantidad, usuario=None, motivo =''):#aparta unidades para un pedido que aun no se paga
     _validar_cantidad(cantidad)
     inventario = _bloquear(inventario)
+    _validar_almacen_activo(inventario)
 
     if inventario.cantidad_disponible < cantidad:
         raise ValidationError(
@@ -89,6 +98,7 @@ def ajustar_inventario(inventario, cantidad_real, usuario=None, motivo=''):
         raise ValidationError('La cantidad real no puede ser negativa')
 
     inventario = _bloquear(inventario)
+    _validar_almacen_activo(inventario)
     diferencia = cantidad_real - inventario.cantidad_disponible
 
     if diferencia == 0:

@@ -40,6 +40,7 @@ import HistorialReparaciones from './pages/cliente/HistorialReparaciones';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminUsuarios from './pages/admin/AdminUsuarios';
 import AdminRoles from './pages/admin/AdminRoles';
+import AdminInventario from './pages/admin/AdminInventario';
 import AdminPrecios from './pages/admin/AdminPrecios';
 import AdminOperaciones from './pages/admin/AdminOperaciones';
 import AdminReparaciones from './pages/admin/AdminReparaciones';
@@ -125,6 +126,21 @@ function App() {
             element={
               <RutaProtegida rol="admin">
                 <AdminDashboard />
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="inventario"
+            element={
+              <RutaProtegida
+                permisos={[
+                    'inventario.view_almacen',
+                    'inventario.view_inventario',
+                    'inventario.view_movimientoinventario',
+                    'inventario.view_estadodron'
+                ]}
+              >
+                <AdminInventario />
               </RutaProtegida>
             }
           />

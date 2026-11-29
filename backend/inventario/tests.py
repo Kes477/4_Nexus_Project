@@ -247,7 +247,7 @@ class InventarioAPITests(InventarioBaseTest):
         url = reverse('inventario-detail', args=[self.inventario.pk])
         respuesta = self.client.patch(url, {'cantidad_disponible': 999}, format='json')
 
-        self.assertEqual(respuesta.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(respuesta.status_code, status.HTTP_403_FORBIDDEN)
         self.assertStock(disponible=10, reservada=0)
 
     def test_kardex_por_api(self):
