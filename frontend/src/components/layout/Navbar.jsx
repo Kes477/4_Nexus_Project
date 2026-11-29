@@ -55,6 +55,7 @@ const menusPorRol = {
     opciones: [
       { ruta: 'usuarios', nombre: 'Usuarios', icono: Users },
       { ruta: 'roles', nombre: 'Roles y permisos', icono: Shield },
+      { ruta: 'inventario', nombre: 'Inventario', icono: Package },
       { ruta: 'operaciones', nombre: 'Operaciones Globales', icono: Globe },
       { ruta: 'reparaciones', nombre: 'Reparaciones', icono: Wrench },
       { ruta: 'precios', nombre: 'Precios', icono: Tag },
@@ -149,7 +150,16 @@ const Navbar = () => {
     ? {
         ...menuOriginal,
         opciones: menuOriginal.opciones.filter(opcion => {
-          const permiso = PERMISOS_MENU_ADMIN[opcion.ruta];
+          if (opcion.ruta === 'inventario') {
+                    return tieneAlgunPermiso([
+                        'inventario.view_almacen',
+                        'inventario.view_inventario',
+                        'inventario.view_movimientoinventario',
+                        'inventario.view_estadodron'
+                    ]);
+                }
+
+                const permiso = PERMISOS_MENU_ADMIN[opcion.ruta];
           if (permiso) {
             return tienePermiso(permiso);
           }
