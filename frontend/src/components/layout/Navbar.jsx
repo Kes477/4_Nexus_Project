@@ -20,16 +20,14 @@ const publicNavItems = [
   { id: 'inicio', label: 'Inicio', dedicatedPath: null, icono: Home },
   { id: 'nosotros', label: 'Nosotros', dedicatedPath: null, icono: Users },
   {
-    id: 'suscripciones',
-    label: 'Suscripciones',
-    dedicatedPath: '/suscription',
-    icono: CreditCard,
-  },
-  {
-    id: 'equipos',
-    label: 'Equipos',
-    dedicatedPath: '/catalog',
-    icono: Plane,
+    id: 'catalogo',
+    label: 'Catálogo',
+    icono: Package,
+    submenu: [
+      { id: 'equipos', label: 'Drones', dedicatedPath: '/catalog', icono: Plane },
+      { id: 'suscripciones', label: 'Suscripciones', dedicatedPath: '/suscription', icono: CreditCard },
+      { id: 'servicios', label: 'Servicios', dedicatedPath: '/services', icono: Wrench },
+    ],
   },
   { id: 'proceso', label: 'Proceso', dedicatedPath: null, icono: Workflow },
   { id: 'contacto', label: 'Contacto', dedicatedPath: null, icono: Mail },
@@ -40,12 +38,12 @@ const menusPorRol = {
     titulo: 'Servicios',
     rutaBase: '/cliente',
     opciones: [
-      { ruta: 'suscripciones', nombre: 'Suscripciones', icono: CreditCard },
       { ruta: 'drones', nombre: 'Drones', icono: Plane },
+      { ruta: 'suscripciones', nombre: 'Suscripciones', icono: CreditCard },
+      { ruta: 'servicios', nombre: 'Servicios', icono: FileText },
       { ruta: 'equipos', nombre: 'Mis equipos', icono: Package },
       { ruta: 'reparaciones', nombre: 'Mis reparaciones', icono: Wrench },
       { ruta: 'historial-reparaciones', nombre: 'Historial de reparaciones', icono: History },
-      { ruta: 'servicios', nombre: 'Mis Servicios', icono: FileText },
       { ruta: 'historial', nombre: 'Historial', icono: History },
     ],
   },
@@ -86,6 +84,8 @@ const Navbar = () => {
 
   const [isServicesOpen, setIsServicesOpen] = useState(false);
   const servicesMenuRef = useRef(null);
+  const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  const catalogMenuRef = useRef(null);
   const [isUserOpen, setIsUserOpen] = useState(false);
   const userMenuRef = useRef(null);
 
@@ -203,8 +203,35 @@ const Navbar = () => {
   }, [isUserOpen]);
 
   useEffect(() => {
+    if (!isCatalogOpen) return;
+
+    const manejarClickExterno = (evento) => {
+      if (catalogMenuRef.current && !catalogMenuRef.current.contains(evento.target)) {
+        setIsCatalogOpen(false);
+        setHoveredPath(null);
+      }
+    };
+
+    const manejarTeclado = (evento) => {
+      if (evento.key === 'Escape') {
+        setIsCatalogOpen(false);
+        setHoveredPath(null);
+      }
+    };
+
+    document.addEventListener('pointerdown', manejarClickExterno);
+    document.addEventListener('keydown', manejarTeclado);
+
+    return () => {
+      document.removeEventListener('pointerdown', manejarClickExterno);
+      document.removeEventListener('keydown', manejarTeclado);
+    };
+  }, [isCatalogOpen]);
+
+  useEffect(() => {
     const timer = setTimeout(() => {
       setIsUserOpen(false);
+      setIsCatalogOpen(false);
       setHoveredPath(null);
     }, 0);
     return () => clearTimeout(timer);
@@ -476,17 +503,27 @@ const Navbar = () => {
     setIsServicesOpen(anterior => !anterior);
     setIsNotifOpen(false);
     setIsUserOpen(false);
+    setIsCatalogOpen(false);
+  };
+
+  const toggleCatalogMenu = () => {
+    setIsCatalogOpen(anterior => !anterior);
+    setIsNotifOpen(false);
+    setIsUserOpen(false);
+    setIsServicesOpen(false);
   };
 
   const toggleUserMenu = () => {
     setIsUserOpen(anterior => !anterior);
     setIsNotifOpen(false);
     setIsServicesOpen(false);
+    setIsCatalogOpen(false);
   };
 
   const cerrarMenus = () => {
     setIsNotifOpen(false);
     setIsServicesOpen(false);
+    setIsCatalogOpen(false);
     setIsUserOpen(false);
     setHoveredPath(null);
   };
@@ -517,6 +554,82 @@ const Navbar = () => {
 
   const renderPublicLink = (item) => {
     const Icono = item.icono;
+
+    if (item.submenu) {
+      if (isLanding) {
+        return (
+          <a
+            key={item.id}
+            href={`#${item.id}`}
+            className="nav-link"
+            style={publicLinkStyle}
+          >
+            <Icono size={16} />
+            {item.label}
+          </a>
+        );
+      }
+
+      const isCatalogActive = item.submenu.some(sub => location.pathname === sub.dedicatedPath);
+      const isResalted = isCatalogActive || isCatalogOpen || hoveredPath === item.id;
+
+      return (
+        <div key={item.id} ref={catalogMenuRef} style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={toggleCatalogMenu}
+            onMouseEnter={() => setHoveredPath(item.id)}
+            onMouseLeave={() => setHoveredPath(null)}
+            aria-expanded={isCatalogOpen}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: 0,
+              fontFamily: 'inherit',
+              fontSize: 'inherit',
+              fontWeight: 'inherit',
+              color: isResalted ? 'var(--color-primary)' : 'var(--color-dark)',
+              transition: 'color 0.2s ease',
+            }}
+          >
+            <Icono size={16} />
+            {item.label}
+            <ChevronDown
+              size={14}
+              style={{
+                transform: isCatalogOpen ? 'rotate(180deg)' : 'none',
+                transition: 'all 0.3s',
+              }}
+            />
+          </button>
+
+          {isCatalogOpen && (
+            <div style={dropdownStyle}>
+              {item.submenu.map(sub => {
+                const SubIcono = sub.icono;
+                return (
+                  <Link
+                    key={sub.id}
+                    to={sub.dedicatedPath}
+                    style={linkStyle(sub.dedicatedPath)}
+                    onClick={cerrarMenus}
+                    onMouseEnter={() => setHoveredPath(sub.dedicatedPath)}
+                    onMouseLeave={() => setHoveredPath(null)}
+                  >
+                    <SubIcono size={16} />
+                    {sub.label}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
 
     if (isLanding) {
       return (
@@ -751,6 +864,7 @@ const Navbar = () => {
                 onClick={() => {
                   setIsNotifOpen(anterior => !anterior);
                   setIsServicesOpen(false);
+                  setIsCatalogOpen(false);
                   setIsUserOpen(false);
                 }}
                 style={{
@@ -870,7 +984,7 @@ const Navbar = () => {
                 variant="outline-dark"
                 size="sm"
               >
-                {usuario ? 'Ir a mi panel' : 'Acceso clientes'}
+                {usuario ? 'Ir a mi panel' : 'Acceso usuarios'}
               </Button>
             </Link>
           ) : (

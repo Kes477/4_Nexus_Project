@@ -13,9 +13,6 @@ import { useSesion } from '../hooks/useSesion';
 import { useCarrito } from '../hooks/useCarrito';
 import { primerError } from '../utils/errores';
 
-const DEFAULT_DRONE_IMG =
-    'https://images.unsplash.com/photo-1508614589041-895b88991e3e?q=80&w=600&auto=format&fit=crop';
-
 const formatPrice = (precioDesde) =>
     precioDesde
         ? `L ${Number(precioDesde).toLocaleString('en-US', {
@@ -33,7 +30,7 @@ const adaptEquipoToProduct = (dron) => ({
     label: 'Equipo',
     category: dron.marca || dron.categoria || 'Dron',
     icon: Drone,
-    image: dron.imagen_principal || DEFAULT_DRONE_IMG,
+    image: dron.imagen_principal,
     price: formatPrice(dron.precio_desde),
     description: dron.descripcion || 'Sin descripción disponible.',
     destacado: dron.es_destacado,
