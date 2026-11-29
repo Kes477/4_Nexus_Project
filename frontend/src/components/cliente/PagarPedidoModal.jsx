@@ -27,7 +27,7 @@ const opcionStyle = (activa) => ({
 
 const TARJETA_VACIA = { numero: '', mes: '', anio: '', cvv: '' };
 
-export default function PagarPedidoModal({ pedido, onClose, onPagado }) {
+export default function PagarPedidoModal({ pedido, onClose, onPagado, formasExcluidas=[]}) {
   const [formas, setFormas] = useState([]);
   const [tarjetas, setTarjetas] = useState([]);
   const [forma, setForma] = useState('');
@@ -131,7 +131,7 @@ export default function PagarPedidoModal({ pedido, onClose, onPagado }) {
           <>
             {/* Formas de pago: vienen del backend, no están escritas aquí */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {formas.map((f) => (
+              {formas.filter((f) => !formasExcluidas.includes(f.clave)).map((f) => (
                 <label key={f.clave} style={opcionStyle(forma === f.clave)}>
                   <input type="radio" name="forma" value={f.clave} checked={forma === f.clave} onChange={() => setForma(f.clave)} />
                   {f.nombre}

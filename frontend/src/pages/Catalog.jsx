@@ -173,6 +173,14 @@ export const Catalog = () => {
         }
     };
 
+    const irAAlquilar = () => {
+        const item = selectedItem;
+        cerrarModal();
+        navigate('/cliente/alquilar', {
+            state: { producto: { id: item.id, nombre: item.nombre }, varianteId },
+        });
+    };
+
     const varianteElegida = variantes.find((v) => String(v.id) === varianteId);
 
     const hayFiltrosActivos = searchTerm || selectedCategory !== 'Todas' || sortBy !== 'relevancia';
@@ -397,6 +405,21 @@ export const Catalog = () => {
                                     </span>
                                 )}
                             </div>
+
+                            {usuario && rol === 'cliente' && varianteElegida?.precio_alquiler_dia && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--light-gray)', paddingTop: '12px' }}>
+                                    <div>
+                                        <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-light)', fontWeight: 'bold' }}>ALQUILER</span>
+                                        <strong style={{ fontSize: '18px', color: 'var(--color-dark)' }}>
+                                            {formatoLempiras(varianteElegida.precio_alquiler_dia)} / día
+                                        </strong>
+                                    </div>
+                                    <Button variant="outline-dark" onClick={irAAlquilar} style={{ padding: '10px 20px' }}>
+                                        Alquilar
+                                    </Button>
+                                </div>
+                            )}
+
                         </div>
                     </div>
                 )}
