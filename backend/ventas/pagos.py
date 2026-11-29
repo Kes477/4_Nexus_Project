@@ -84,6 +84,9 @@ class PagoContraEntrega(EstrategiaPago):
     def validar(self, pedido, datos):
         if pedido.direccion_id is None:
             raise ValidationError('El pago contra entrega solo aplica a pedidos con envío.')
+        # Un alquiler se paga por adelantado: la unidad queda apartada para esas fechas
+        if hasattr(pedido, 'alquiler'):
+            raise ValidationError('Los alquileres se pagan por adelantado: elige tarjeta o transferencia.')
 
     def procesar(self, pedido, datos):
         return ResultadoPago(

@@ -7,7 +7,7 @@ import {
 import { Button, SearchBar, Select, Badge, Modal, Tabs } from '../../components/ui';
 import { listarUsuarios } from '../../api/usuariosService';
 import { useSesion } from '../../hooks/useSesion';
-import { PERMISOS } from '../../config/permisos';
+import { PERMISOS, obtenerEtiquetaPermiso } from '../../config/permisos';
 
 import FormularioEmpleado from '../../components/admin/FormularioEmpleado';
 import FormularioEdicionUsuario from '../../components/admin/FormularioEdicionUsuario';
@@ -357,7 +357,7 @@ export default function AdminUsuarios() {
                                 </Button>
                             )}
                             <Button variant="outline-dark" onClick={() => handleVerPermisos(selectedUser)} style={{ padding: '12px', fontSize: '15px' }}>
-                                <Settings size={18} /> Ver Permisos
+                                <Settings size={18} /> Ver permisos
                             </Button>
                             {usuarioSesion?.is_superuser === true && selectedUser.estado_cuenta === 'I' && selectedUser.roles?.length > 0 && !selectedUser.roles.includes('Administrador') && selectedUser.id !== usuarioSesion?.id && (
                                 <Button variant="outline-dark" onClick={() => { setUsuarioActivacion(selectedUser); setSelectedUser(null); }} style={{ padding: '12px', fontSize: '15px' }}>
@@ -374,7 +374,7 @@ export default function AdminUsuarios() {
             </Modal>
 
             {/* MODAL DE PERMISOS (ACORDEÓN) */}
-            <Modal isOpen={permisosModalOpen} onClose={() => setPermisosModalOpen(false)} title="Permisos Efectivos">
+            <Modal isOpen={permisosModalOpen} onClose={() => setPermisosModalOpen(false)} title="Permisos efectivos">
                 {cargandoPermisos ? (
                     <p style={{ textAlign: 'center', margin: 0 }}>Cargando permisos...</p>
                 ) : permisosDetallados.length === 0 ? (
@@ -407,8 +407,8 @@ export default function AdminUsuarios() {
                                         <div style={{ padding: '16px', backgroundColor: 'var(--white)', borderTop: '1px solid var(--light-gray)' }}>
                                             <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px', color: 'var(--text-light)' }}>
                                                 {lista.map(codename => (
-                                                    <li key={codename} style={{ textTransform: 'capitalize' }}>
-                                                        {codename.replace(/_/g, ' ')}
+                                                    <li key={codename}>
+                                                        {obtenerEtiquetaPermiso(`${modulo}.${codename}`)}
                                                     </li>
                                                 ))}
                                             </ul>

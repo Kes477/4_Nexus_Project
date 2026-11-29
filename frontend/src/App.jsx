@@ -37,11 +37,13 @@ import ClienteCheckout from './pages/cliente/ClienteCheckout';
 import ClientePedidos from './pages/cliente/ClientePedidos';
 import ClienteReparaciones from './pages/cliente/ClienteReparaciones';
 import HistorialReparaciones from './pages/cliente/HistorialReparaciones';
+import ClienteAlquilar from './pages/cliente/ClienteAlquilar';
 
 // PÁGINAS DEL ADMINISTRADOR
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminUsuarios from './pages/admin/AdminUsuarios';
 import AdminRoles from './pages/admin/AdminRoles';
+import AdminInventario from './pages/admin/AdminInventario';
 import AdminPrecios from './pages/admin/AdminPrecios';
 import AdminOperaciones from './pages/admin/AdminOperaciones';
 import AdminReparaciones from './pages/admin/AdminReparaciones';
@@ -102,6 +104,7 @@ function App() {
       <Route path="/suscription" element={<Suscription />} />
       <Route path="/services" element={<Services />} />
       <Route path="/formulario-contacto" element={<FormularioContacto />} />
+   
 
       {/* SELECCIÓN DE PANEL (PROTEGIDA) */}
       <Route
@@ -121,6 +124,7 @@ function App() {
           <Route path="drones" element={<ClienteDrones />} />
           <Route path="servicios" element={<ClienteServicios />} />
           <Route path="historial" element={<ClienteHistorial />} />
+          <Route path="alquilar" element={<ClienteAlquilar/>}/>
           <Route path="soporte" element={<ClienteSoporte />} />
           <Route path="perfil" element={<ClientePerfil onLogout={cerrarSesion} />} />
           <Route path="equipos" element={<ClienteEquipos />} />
@@ -129,6 +133,7 @@ function App() {
           <Route path="carrito" element={<ClienteCarrito />} />
           <Route path="checkout" element={<ClienteCheckout />} />
           <Route path="pedidos" element={<ClientePedidos />} />
+          
         </Route>
       </Route>
 
@@ -148,6 +153,21 @@ function App() {
             element={
               <RutaProtegida rol="admin">
                 <AdminDashboard />
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="inventario"
+            element={
+              <RutaProtegida
+                permisos={[
+                    'inventario.view_almacen',
+                    'inventario.view_inventario',
+                    'inventario.view_movimientoinventario',
+                    'inventario.view_estadodron'
+                ]}
+              >
+                <AdminInventario />
               </RutaProtegida>
             }
           />

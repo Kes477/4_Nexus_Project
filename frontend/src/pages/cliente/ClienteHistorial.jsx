@@ -10,10 +10,11 @@ const ESTADOS = {
   CANCELADO: { label: 'Cancelado', color: 'dark' },
 };
 
-const FILTROS = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'completados', label: 'Completados' },
-  { id: 'cancelados', label: 'Cancelados/Rechazados' },
+// Las pestañas: clave (para la URL/estado) y el texto que se muestra
+const PESTANAS = [
+    { clave: 'compras', nombre: 'Compras' },
+    { clave: 'alquileres', nombre: 'Alquileres' },
+    { clave: 'servicios', nombre: 'Servicios' },
 ];
 
 const FILTRO_A_ESTADOS = {
@@ -405,7 +406,6 @@ export default function ClienteHistorial() {
                 </tbody>
               </table>
             </div>
-          )}
 
           <div style={{
             padding: '16px 20px',
@@ -430,8 +430,5 @@ export default function ClienteHistorial() {
             </div>
           </div>
         </div>
-
-      </div>
-    </div>
-  );
+    );
 }
