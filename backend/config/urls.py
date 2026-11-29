@@ -33,6 +33,7 @@ urlpatterns = [
     path('api/suscripciones/', include('suscripciones.urls')),
     path('api-auth/', include('rest_framework.urls')),
     path('api/alquileres/', include('alquileres.urls')),
+    path('api/reportes/', include('reportes.urls')),
 ]
 
 if settings.DEBUG:
