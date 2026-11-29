@@ -11,6 +11,7 @@ import Login from './pages/Login';
 import SeleccionarPanel from './pages/SeleccionarPanel';
 import Catalog from './pages/Catalog';
 import Suscription from './pages/Suscription';
+import Services from './pages/Services';
 import FormularioContacto from './pages/FormularioContacto';
 import NotFound from './pages/NotFound';
 
@@ -76,6 +77,7 @@ function App() {
       <Route path="/activar-cuenta" element={<ActivarCuenta />} />
       <Route path="/catalog" element={<Catalog />} />
       <Route path="/suscription" element={<Suscription />} />
+      <Route path="/services" element={<Services />} />
       <Route path="/formulario-contacto" element={<FormularioContacto />} />
 
       {/* SELECCIÓN DE PANEL (PROTEGIDA) */}
