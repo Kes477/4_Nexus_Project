@@ -4,14 +4,21 @@ from rest_framework import viewsets, mixins, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Q, Case, When, Value, IntegerField
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAdminUser
 
 from .models import Mision
-from .serializers import MisionSerializer, CambiarEstadoSerializer, HistorialMisionSerializer
+from .serializers import (
+    MisionSerializer,
+    CambiarEstadoSerializer,
+    HistorialMisionSerializer,
+    CATEGORIAS_TECNICAS,
+    es_producto_de_vuelo,
+)
 from .servicios import ServicioMisionPiloto
 from .politicas import SelectorPoliticas
 from .exportadores import generar_pdf_bitacora, generar_pdf_facturacion
@@ -23,6 +30,33 @@ TARIFA_RESPALDO = {
     'fotografia': 100, 'carreras_fpv': 100, 'topografia': 130,
     'vigilancia': 90, 'seguridad': 90,
 }
+
+ORDENAMIENTOS_PERMITIDOS = {
+    'fecha_desc': ('-fecha_programada', '-id'),
+    'fecha_asc': ('fecha_programada', 'id'),
+    'codigo_desc': ('-id',),
+    'codigo_asc': ('id',),
+    'ubicacion_asc': ('ubicacion', '-fecha_programada'),
+    'ubicacion_desc': ('-ubicacion', '-fecha_programada'),
+    'cliente_asc': ('cliente_nombre', '-fecha_programada'),
+    'cliente_desc': ('-cliente_nombre', '-fecha_programada'),
+    'servicio_asc': ('categoria', '-fecha_programada'),
+    'servicio_desc': ('-categoria', '-fecha_programada'),
+    'dron_asc': ('dron_asignado', '-fecha_programada'),
+    'dron_desc': ('-dron_asignado', '-fecha_programada'),
+    'estado_asc': ('prioridad_estado', '-fecha_programada'),
+    'estado_desc': ('-prioridad_estado', '-fecha_programada'),
+}
+
+
+def _es_mision_de_vuelo(mision):
+    if mision.producto is not None and not es_producto_de_vuelo(mision.producto):
+        return False
+    categoria = str(mision.categoria or '').lower()
+    if any(kw in categoria for kw in CATEGORIAS_TECNICAS):
+        return False
+    return True
+
 
 def _rango_periodo(key):
     hoy = timezone.localdate()
@@ -38,6 +72,19 @@ def _rango_periodo(key):
     return None, None
 
 
+def _filtro_identidad_cliente(usuario):
+    email_usuario = (usuario.email or '').strip().lower()
+    nombre_completo = f"{usuario.first_name} {usuario.last_name}".strip()
+
+    filtro = Q()
+    if email_usuario:
+        filtro |= Q(cliente_email__iexact=email_usuario)
+    if nombre_completo:
+        filtro |= Q(cliente_email__isnull=True, cliente_nombre__iexact=nombre_completo)
+        filtro |= Q(cliente_email='', cliente_nombre__iexact=nombre_completo)
+    return filtro
+
+
 class MisionViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -50,8 +97,14 @@ class MisionViewSet(
 
     def get_queryset(self):
         usuario = self.request.user
+        vista = (self.request.query_params.get('vista') or '').strip().lower()
 
-        if usuario.is_staff:
+        if vista == 'cliente':
+            queryset = Mision.objects.filter(
+                _filtro_identidad_cliente(usuario),
+                tipo_mision=Mision.TipoMision.TERCEROS,
+            )
+        elif usuario.is_staff:
             queryset = Mision.objects.all()
         elif hasattr(usuario, 'perfil_piloto'):
             queryset = Mision.objects.filter(
@@ -59,12 +112,9 @@ class MisionViewSet(
                 Q(piloto__isnull=True, tipo_mision=Mision.TipoMision.TERCEROS, estado=Mision.Estado.PENDIENTE)
             )
         else:
-            nombre_completo = f"{usuario.first_name} {usuario.last_name}".strip()
-            if not nombre_completo:
-                nombre_completo = usuario.email
             queryset = Mision.objects.filter(
-                cliente_nombre=nombre_completo,
-                tipo_mision=Mision.TipoMision.TERCEROS
+                _filtro_identidad_cliente(usuario),
+                tipo_mision=Mision.TipoMision.TERCEROS,
             )
 
         tipo_mision = self.request.query_params.get('tipo_mision', None)
@@ -79,7 +129,27 @@ class MisionViewSet(
         if categoria:
             queryset = queryset.filter(categoria=categoria)
 
-        return queryset.order_by('-fecha_programada')
+        ubicacion = (self.request.query_params.get('ubicacion') or '').strip()
+        if ubicacion and ubicacion.upper() != 'TODAS':
+            queryset = queryset.filter(ubicacion__iexact=ubicacion)
+
+        queryset = queryset.annotate(
+            prioridad_estado=Case(
+                When(estado=Mision.Estado.EN_CURSO, then=Value(1)),
+                When(estado=Mision.Estado.ACEPTADA, then=Value(2)),
+                When(estado=Mision.Estado.PENDIENTE, then=Value(3)),
+                When(estado=Mision.Estado.COMPLETADA, then=Value(4)),
+                When(estado=Mision.Estado.RECHAZADA, then=Value(5)),
+                When(estado=Mision.Estado.CANCELADA, then=Value(6)),
+                default=Value(7),
+                output_field=IntegerField(),
+            )
+        )
+
+        orden = (self.request.query_params.get('orden') or 'estado_asc').strip().lower()
+        campos_orden = ORDENAMIENTOS_PERMITIDOS.get(orden, ('prioridad_estado', '-fecha_programada'))
+
+        return queryset.select_related('piloto__usuario', 'producto').order_by(*campos_orden)
 
     def perform_create(self, serializer):
         usuario = self.request.user
@@ -100,30 +170,60 @@ class MisionViewSet(
                 nombre_completo = usuario.email
             serializer.save(
                 cliente_nombre=nombre_completo,
+                cliente_email=usuario.email,
                 tipo_mision=Mision.TipoMision.TERCEROS,
                 estado=Mision.Estado.PENDIENTE
             )
 
+    @action(detail=False, methods=['get'], url_path='ubicaciones')
+    def ubicaciones(self, request):
+        queryset = self.get_queryset()
+        lista = (
+            queryset
+            .exclude(ubicacion__isnull=True)
+            .exclude(ubicacion__exact='')
+            .values_list('ubicacion', flat=True)
+            .distinct()
+            .order_by('ubicacion')
+        )
+        return Response(list(lista), status=status.HTTP_200_OK)
+
     @action(detail=True, methods=['patch'])
+    @transaction.atomic
     def cambiar_estado(self, request, pk=None):
-        mision = self.get_object()
+        mision_base = self.get_object()
+        mision = Mision.objects.select_for_update().get(pk=mision_base.pk)
 
         serializer = CambiarEstadoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         nuevo_estado = serializer.validated_data['estado']
 
+        es_mision_libre_pendiente = (
+            mision.piloto_id is None
+            and mision.estado == Mision.Estado.PENDIENTE
+            and mision.tipo_mision == Mision.TipoMision.TERCEROS
+        )
+
         if nuevo_estado == Mision.Estado.ACEPTADA:
             if not hasattr(request.user, 'perfil_piloto'):
                 return Response({'detail': 'Solo los pilotos pueden aceptar misiones.'}, status=status.HTTP_403_FORBIDDEN)
-            
+
             if mision.piloto_id is None:
                 asignadas = Mision.objects.filter(pk=mision.pk, piloto__isnull=True).update(piloto=request.user.perfil_piloto)
                 if asignadas == 0:
                     return Response({'detail': 'La misión ya fue asignada a otro piloto.'}, status=status.HTTP_409_CONFLICT)
                 mision.refresh_from_db()
-            
+
             if mision.piloto != request.user.perfil_piloto:
                 return Response({'detail': 'Solo el piloto asignado puede modificar esta misión'}, status=status.HTTP_403_FORBIDDEN)
+
+        elif es_mision_libre_pendiente and nuevo_estado == Mision.Estado.RECHAZADA:
+            if not hasattr(request.user, 'perfil_piloto'):
+                return Response({'detail': 'Solo los pilotos pueden rechazar misiones.'}, status=status.HTTP_403_FORBIDDEN)
+
+            mision.piloto = request.user.perfil_piloto
+            mision.save(update_fields=['piloto'])
+
         else:
             politica = SelectorPoliticas.obtener(request.user, nuevo_estado)
             try:
@@ -133,7 +233,10 @@ class MisionViewSet(
 
         try:
             mision_actualizada = ServicioMisionPiloto.cambiar_estado(mision, nuevo_estado)
-            return Response(MisionSerializer(mision_actualizada).data, status=status.HTTP_200_OK)
+            return Response(
+                MisionSerializer(mision_actualizada, context={'request': request}).data,
+                status=status.HTTP_200_OK,
+            )
         except ValueError as e:
             return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -153,14 +256,15 @@ class MisionViewSet(
             piloto=piloto,
             estado=Mision.Estado.COMPLETADA,
             tipo_mision=Mision.TipoMision.TERCEROS
-        ).prefetch_related('resenias').order_by('-fecha_programada')
+        ).select_related('producto').prefetch_related('resenias').order_by('-fecha_programada')
 
         filtro_categoria = request.query_params.get('categoria')
         if filtro_categoria:
             misiones_completadas = misiones_completadas.filter(categoria=filtro_categoria)
 
-        serializer = HistorialMisionSerializer(misiones_completadas, many=True)
+        misiones_vuelo = [m for m in misiones_completadas if _es_mision_de_vuelo(m)]
 
+        serializer = HistorialMisionSerializer(misiones_vuelo, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def _calcular_metricas_para(self, piloto, modo, categoria):
@@ -273,6 +377,12 @@ class MisionViewSet(
 
         estados_por_filtro = {
             'todos': None,
+            'EN_CURSO': ['EN_CURSO'],
+            'ACEPTADA': ['ACEPTADA'],
+            'PENDIENTE': ['PENDIENTE'],
+            'COMPLETADA': ['COMPLETADA'],
+            'RECHAZADA': ['RECHAZADA'],
+            'CANCELADA': ['CANCELADA'],
             'completados': ['COMPLETADA'],
             'en_proceso': ['ACEPTADA', 'EN_CURSO'],
             'alertas': ['RECHAZADA', 'CANCELADA'],
@@ -282,13 +392,8 @@ class MisionViewSet(
         if estados:
             misiones = misiones.filter(estado__in=estados)
 
-        misiones = misiones.order_by('-fecha_programada')
-
         pdf_bytes = generar_pdf_bitacora(
-            piloto,
-            list(misiones),
-            filtro=filtro,
-            busqueda=busqueda,
+            piloto, list(misiones), filtro=filtro, busqueda=busqueda,
         )
 
         response = HttpResponse(pdf_bytes, content_type='application/pdf')
@@ -307,12 +412,14 @@ class MisionViewSet(
 
         data = []
         for m in qs:
+            if not _es_mision_de_vuelo(m):
+                continue
+
             horas = None
             if m.fecha_cierre and m.fecha_creacion:
                 horas = round((m.fecha_cierre - m.fecha_creacion).total_seconds() / 3600, 1)
 
             monto = 0
-
             if m.producto:
                 variantes = list(m.producto.variantes.all())
                 if variantes:
@@ -322,9 +429,13 @@ class MisionViewSet(
                 tarifa_respaldo = TARIFA_RESPALDO.get(m.categoria, 0)
                 monto = round((horas or 0) * tarifa_respaldo, 2)
 
+            cliente = (m.cliente_nombre or '').strip() or (m.cliente_email or '').strip() or 'Sin especificar'
+
             data.append({
                 'id': m.id,
                 'fecha': m.fecha_programada,
+                'cliente': cliente,
+                'cliente_nombre': cliente,
                 'categoria': m.categoria,
                 'referencia': m.descripcion or m.ubicacion or f'MIS-{m.id}',
                 'horas': horas or 0,
@@ -376,11 +487,7 @@ class MisionViewSet(
         total_periodo = sum(float(r['monto'] or 0) for r in registros)
 
         pdf_bytes = generar_pdf_facturacion(
-            piloto,
-            registros,
-            periodo=periodo,
-            categoria=categoria,
-            total_periodo=total_periodo,
+            piloto, registros, periodo=periodo, categoria=categoria, total_periodo=total_periodo,
         )
 
         response = HttpResponse(pdf_bytes, content_type='application/pdf')

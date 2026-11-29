@@ -1,42 +1,37 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Search, X, Download, FileText } from 'lucide-react';
+import { Search, X, Download, FileText, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button, Badge, Alert, Loader, Tabs } from '../../components/ui';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
 const ESTADOS = {
-  PENDIENTE: { label: 'Pendiente', color: 'warning' },
-  ACEPTADA: { label: 'Aceptada', color: 'info' },
-  EN_CURSO: { label: 'En curso', color: 'primary' },
-  COMPLETADA: { label: 'Completada', color: 'success' },
-  RECHAZADA: { label: 'Rechazada', color: 'danger' },
-  CANCELADA: { label: 'Cancelada', color: 'dark' },
+  EN_CURSO: { label: 'En curso', color: 'primary', prioridad: 1 },
+  ACEPTADA: { label: 'Aceptada', color: 'info', prioridad: 2 },
+  PENDIENTE: { label: 'Pendiente', color: 'warning', prioridad: 3 },
+  COMPLETADA: { label: 'Completada', color: 'success', prioridad: 4 },
+  RECHAZADA: { label: 'Rechazada', color: 'danger', prioridad: 5 },
+  CANCELADA: { label: 'Cancelada', color: 'dark', prioridad: 6 },
 };
 
 const FILTROS = [
   { id: 'todos', label: 'Todos' },
-  { id: 'completados', label: 'Completados' },
-  { id: 'en_proceso', label: 'En proceso' },
-  { id: 'alertas', label: 'Alertas' },
-  { id: 'pendientes', label: 'Pendientes' },
+  { id: 'EN_CURSO', label: 'En curso' },
+  { id: 'ACEPTADA', label: 'Aceptada' },
+  { id: 'PENDIENTE', label: 'Pendiente' },
+  { id: 'COMPLETADA', label: 'Completada' },
+  { id: 'RECHAZADA', label: 'Rechazada' },
+  { id: 'CANCELADA', label: 'Cancelada' },
 ];
-
-const FILTRO_A_ESTADOS = {
-  todos: null,
-  completados: ['COMPLETADA'],
-  en_proceso: ['ACEPTADA', 'EN_CURSO'],
-  alertas: ['RECHAZADA', 'CANCELADA'],
-  pendientes: ['PENDIENTE'],
-};
 
 export default function PilotoBitacora() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
   const [vuelos, setVuelos] = useState([]);
-  
+
   const [busqueda, setBusqueda] = useState('');
   const [filtroActivo, setFiltroActivo] = useState('todos');
+  const [ordenActivo, setOrdenActivo] = useState('estado_asc');
   const [exportando, setExportando] = useState(false);
 
   const searchInputRef = useRef(null);
@@ -50,11 +45,16 @@ export default function PilotoBitacora() {
         const token = localStorage.getItem('access_token');
         if (!token) throw new Error('No hay sesión activa');
 
-        const res = await fetch(`${API_URL}/pilotos/misiones/`, {
+        const params = new URLSearchParams();
+        if (ordenActivo) {
+          params.append('orden', ordenActivo);
+        }
+
+        const res = await fetch(`${API_URL}/pilotos/misiones/?${params.toString()}`, {
           headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
         });
 
         if (!res.ok) {
@@ -66,9 +66,12 @@ export default function PilotoBitacora() {
 
         const normalizados = lista.map((m) => {
           const nombreCliente = m.cliente_nombre || m.cliente;
-          const clienteFinal = (!nombreCliente || String(nombreCliente).trim() === '' || String(nombreCliente).toLowerCase() === 'uso personal') 
-            ? 'Uso Personal' 
-            : nombreCliente;
+          const clienteFinal =
+            !nombreCliente ||
+            String(nombreCliente).trim() === '' ||
+            String(nombreCliente).toLowerCase() === 'uso personal'
+              ? 'Uso Personal'
+              : nombreCliente;
 
           let duracion = null;
           if (m.duracion_horas != null) {
@@ -80,8 +83,8 @@ export default function PilotoBitacora() {
             if (diffHoras > 0) duracion = diffHoras;
           }
 
-          const servicioFormateado = m.categoria 
-            ? m.categoria.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) 
+          const servicioFormateado = m.categoria
+            ? m.categoria.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())
             : '—';
 
           return {
@@ -92,9 +95,9 @@ export default function PilotoBitacora() {
             cliente: clienteFinal,
             servicio: servicioFormateado,
             dron: m.dron_asignado || '—',
-            duracion: duracion,
+            duracion,
             area: m.area_size || null,
-            estado: m.estado || 'COMPLETADA',
+            estado: m.estado || 'PENDIENTE',
           };
         });
 
@@ -107,15 +110,16 @@ export default function PilotoBitacora() {
     };
 
     fetchBitacora();
-    return () => { activo = false; };
-  }, []);
+    return () => {
+      activo = false;
+    };
+  }, [ordenActivo]);
 
   const vuelosFiltrados = useMemo(() => {
     const term = busqueda.trim().toLowerCase();
-    const estadosPermitidos = FILTRO_A_ESTADOS[filtroActivo];
 
     return vuelos.filter((v) => {
-      const cumpleEstado = !estadosPermitidos || estadosPermitidos.includes(v.estado);
+      const cumpleEstado = filtroActivo === 'todos' || v.estado === filtroActivo;
       if (!cumpleEstado) return false;
       if (!term) return true;
 
@@ -133,15 +137,14 @@ export default function PilotoBitacora() {
     const base = vuelos.filter((v) => {
       if (!term) return true;
       const haystack = [v.codigo, v.ubicacion, v.cliente, v.servicio, v.dron]
-        .filter(Boolean).join(' ').toLowerCase();
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
       return haystack.includes(term);
     });
     const result = {};
     for (const f of FILTROS) {
-      const estados = FILTRO_A_ESTADOS[f.id];
-      result[f.id] = estados
-        ? base.filter(v => estados.includes(v.estado)).length
-        : base.length;
+      result[f.id] = f.id === 'todos' ? base.length : base.filter((v) => v.estado === f.id).length;
     }
     return result;
   }, [vuelos, busqueda]);
@@ -155,6 +158,19 @@ export default function PilotoBitacora() {
     [conteosTabs]
   );
 
+  const toggleOrdenColumna = (campo) => {
+    setOrdenActivo((prev) => {
+      if (prev === `${campo}_asc`) return `${campo}_desc`;
+      return `${campo}_asc`;
+    });
+  };
+
+  const renderSortIcon = (campo) => {
+    if (ordenActivo === `${campo}_asc`) return <ArrowUp size={13} />;
+    if (ordenActivo === `${campo}_desc`) return <ArrowDown size={13} />;
+    return <ArrowUpDown size={13} style={{ opacity: 0.4 }} />;
+  };
+
   const limpiarBusqueda = () => {
     setBusqueda('');
     if (searchInputRef.current) searchInputRef.current.focus();
@@ -164,7 +180,9 @@ export default function PilotoBitacora() {
     if (!fecha) return '—';
     try {
       return new Date(fecha).toLocaleDateString('es-HN', {
-        year: 'numeric', month: 'short', day: '2-digit'
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
       });
     } catch {
       return fecha;
@@ -195,10 +213,11 @@ export default function PilotoBitacora() {
       const params = new URLSearchParams();
       if (busqueda.trim()) params.append('busqueda', busqueda.trim());
       params.append('filtro', filtroActivo);
+      if (ordenActivo) params.append('orden', ordenActivo);
 
       const resp = await fetch(
         `${API_URL}/pilotos/misiones/exportar-pdf/?${params.toString()}`,
-        { headers: { 'Authorization': `Bearer ${token}` } }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
 
       if (!resp.ok) throw new Error('Error al generar el PDF');
@@ -240,6 +259,8 @@ export default function PilotoBitacora() {
     borderBottom: '2px solid var(--light-gray)',
     backgroundColor: 'var(--bg-color)',
     whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    userSelect: 'none',
   };
 
   const tdStyle = {
@@ -250,22 +271,34 @@ export default function PilotoBitacora() {
     verticalAlign: 'middle',
   };
 
-  const tabIndex = FILTROS.findIndex(f => f.id === filtroActivo);
+  const tabIndex = FILTROS.findIndex((f) => f.id === filtroActivo);
 
   return (
-    <div style={{
-      width: '100%',
-      minHeight: '100vh',
-      padding: '24px 20px',
-      boxSizing: 'border-box',
-      backgroundColor: 'var(--bg-color)',
-      fontFamily: "'Roboto', sans-serif",
-    }}>
+    <div
+      style={{
+        width: '100%',
+        minHeight: '100vh',
+        padding: '24px 20px',
+        boxSizing: 'border-box',
+        backgroundColor: 'var(--bg-color)',
+        fontFamily: "'Roboto', sans-serif",
+      }}
+    >
       <div className="section-container" style={{ maxWidth: '1300px', margin: '0 auto' }}>
-        
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '16px',
+            marginBottom: '24px',
+          }}
+        >
           <div>
-            <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>Bitácora de Vuelos</h1>
+            <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>
+              Bitácora de Vuelos
+            </h1>
             <p style={{ color: 'var(--text-light)', fontSize: '13px', marginTop: '4px' }}>
               Consulta, filtra y exporta tus operaciones registradas.
             </p>
@@ -295,15 +328,34 @@ export default function PilotoBitacora() {
           {successMsg && <Alert type="success" title="Listo" message={successMsg} onClose={() => setSuccessMsg(null)} />}
         </div>
 
-        <div style={{ ...cardStyle, padding: '12px 16px', marginBottom: '24px', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <Tabs 
-            tabs={tabLabels} 
-            activeTab={tabIndex !== -1 ? tabIndex : 0} 
-            onChange={(index) => setFiltroActivo(FILTROS[index].id)} 
+        <div
+          style={{
+            ...cardStyle,
+            padding: '12px 16px',
+            marginBottom: '24px',
+            display: 'flex',
+            gap: '16px',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+          }}
+        >
+          <Tabs
+            tabs={tabLabels}
+            activeTab={tabIndex !== -1 ? tabIndex : 0}
+            onChange={(index) => setFiltroActivo(FILTROS[index].id)}
           />
-          
+
           <div style={{ flex: 1, minWidth: '240px', marginLeft: 'auto', position: 'relative' }}>
-            <div style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)', zIndex: 1 }}>
+            <div
+              style={{
+                position: 'absolute',
+                left: '16px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-light)',
+                zIndex: 1,
+              }}
+            >
               <Search size={18} />
             </div>
             <input
@@ -322,19 +374,27 @@ export default function PilotoBitacora() {
                 backgroundColor: 'var(--bg-color)',
                 outline: 'none',
                 boxSizing: 'border-box',
-                transition: 'border 0.2s'
+                transition: 'border 0.2s',
               }}
-              onFocus={(e) => e.target.style.borderColor = 'var(--color-primary)'}
-              onBlur={(e) => e.target.style.borderColor = 'var(--light-gray)'}
+              onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
+              onBlur={(e) => (e.target.style.borderColor = 'var(--light-gray)')}
             />
             {busqueda && (
               <button
                 type="button"
                 onClick={limpiarBusqueda}
                 style={{
-                  position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-light)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  position: 'absolute',
+                  right: '12px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--text-light)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <X size={18} />
@@ -377,35 +437,62 @@ export default function PilotoBitacora() {
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={thStyle}>Código / Fecha</th>
-                    <th style={thStyle}>Ubicación</th>
-                    <th style={thStyle}>Cliente</th>
-                    <th style={thStyle}>Servicio</th>
-                    <th style={thStyle}>Dron / Métricas</th>
-                    <th style={thStyle}>Estado</th>
+                    <th style={thStyle} onClick={() => toggleOrdenColumna('fecha')}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        Código / Fecha {renderSortIcon('fecha')}
+                      </span>
+                    </th>
+                    <th style={thStyle} onClick={() => toggleOrdenColumna('ubicacion')}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        Ubicación {renderSortIcon('ubicacion')}
+                      </span>
+                    </th>
+                    <th style={thStyle} onClick={() => toggleOrdenColumna('cliente')}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        Cliente {renderSortIcon('cliente')}
+                      </span>
+                    </th>
+                    <th style={thStyle} onClick={() => toggleOrdenColumna('servicio')}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        Servicio {renderSortIcon('servicio')}
+                      </span>
+                    </th>
+                    <th style={thStyle} onClick={() => toggleOrdenColumna('dron')}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        Dron / Métricas {renderSortIcon('dron')}
+                      </span>
+                    </th>
+                    <th style={thStyle} onClick={() => toggleOrdenColumna('estado')}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        Estado {renderSortIcon('estado')}
+                      </span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {vuelosFiltrados.map((v) => {
                     const estadoInfo = ESTADOS[v.estado] || { label: v.estado, color: 'dark' };
                     const duracionFormateada = formatearDuracion(v.duracion);
-                    const metricasTexto = duracionFormateada && v.area
-                      ? `${duracionFormateada} (${v.area})`
-                      : (duracionFormateada || v.area || null);
+                    const metricasTexto =
+                      duracionFormateada && v.area
+                        ? `${duracionFormateada} (${v.area})`
+                        : duracionFormateada || v.area || null;
                     return (
-                      <tr 
-                        key={v.id} 
+                      <tr
+                        key={v.id}
                         style={{ transition: 'background 0.2s' }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                       >
                         <td style={tdStyle}>
-                          <div style={{ fontWeight: '800', fontSize: '14px', color: 'var(--color-primary)' }}>{v.codigo}</div>
+                          <div style={{ fontWeight: '800', fontSize: '14px', color: 'var(--color-primary)' }}>
+                            {v.codigo}
+                          </div>
                           <div style={{ fontSize: '12px', color: 'var(--text-light)', marginTop: '4px' }}>
                             {formatearFecha(v.fecha)}
                           </div>
                         </td>
-                        
+
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '600', fontSize: '13px' }}>{v.ubicacion}</div>
                         </td>
@@ -413,11 +500,11 @@ export default function PilotoBitacora() {
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '600', fontSize: '13px' }}>{v.cliente}</div>
                         </td>
-                        
+
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '700', fontSize: '13px' }}>{v.servicio}</div>
                         </td>
-                        
+
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '600', fontSize: '13px' }}>{v.dron}</div>
                           {metricasTexto && (
@@ -426,7 +513,7 @@ export default function PilotoBitacora() {
                             </div>
                           )}
                         </td>
-                        
+
                         <td style={tdStyle}>
                           <Badge text={estadoInfo.label} color={estadoInfo.color} />
                         </td>
@@ -438,30 +525,34 @@ export default function PilotoBitacora() {
             </div>
           )}
 
-          <div style={{
-            padding: '16px 20px',
-            borderTop: '1px solid var(--light-gray)',
-            backgroundColor: 'var(--bg-color)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '10px',
-            fontSize: '13px',
-            color: 'var(--text-light)',
-            fontWeight: '600'
-          }}>
+          <div
+            style={{
+              padding: '16px 20px',
+              borderTop: '1px solid var(--light-gray)',
+              backgroundColor: 'var(--bg-color)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px',
+              fontSize: '13px',
+              color: 'var(--text-light)',
+              fontWeight: '600',
+            }}
+          >
             <span>
-              Mostrando <strong style={{ color: 'var(--color-dark)' }}>{vuelosFiltrados.length}</strong> de {vuelos.length} vuelos
+              Mostrando <strong style={{ color: 'var(--color-dark)' }}>{vuelosFiltrados.length}</strong> de{' '}
+              {vuelos.length} vuelos
             </span>
             <div style={{ display: 'flex', gap: '8px' }}>
               {busqueda.trim() && <span>Búsqueda: "{busqueda.trim()}"</span>}
               {busqueda.trim() && filtroActivo !== 'todos' && <span>·</span>}
-              {filtroActivo !== 'todos' && <span>Filtro: {FILTROS.find((f) => f.id === filtroActivo)?.label}</span>}
+              {filtroActivo !== 'todos' && (
+                <span>Filtro: {FILTROS.find((f) => f.id === filtroActivo)?.label}</span>
+              )}
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );

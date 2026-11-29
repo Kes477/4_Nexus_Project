@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Check, Send, Phone, Mail, MapPin, Clock, MessageSquare } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Send, Phone, Mail, MapPin, Clock, MessageSquare, Sun, Moon } from 'lucide-react';
 import { Input, Button, Alert, Checkbox, IconButton } from '../components/ui';
-import emailjs from '@emailjs/browser'; 
+import emailjs from '@emailjs/browser';
 import { useTheme } from '../context/useTheme';
 
 const TIPOS_CONSULTA = [
@@ -22,7 +22,7 @@ const REGEX = {
 
 const FormularioContacto = () => {
     const navigate = useNavigate();
-    const { theme } = useTheme();
+    const { theme, toggleTheme } = useTheme();
     const isLight = theme === 'light';
 
     const [step, setStep] = useState(1);
@@ -212,37 +212,82 @@ const FormularioContacto = () => {
         transition: 'border-color 0.2s',
     };
 
+    const auroraBackground = isLight
+        ? `
+            radial-gradient(ellipse 80% 60% at 70% 20%, rgba(4, 201, 166, 0.55), transparent 68%),
+            radial-gradient(ellipse 70% 60% at 20% 80%, rgba(4, 201, 166, 0.48), transparent 68%),
+            radial-gradient(ellipse 60% 50% at 60% 65%, rgba(45, 210, 246, 0.32), transparent 68%),
+            radial-gradient(ellipse 65% 40% at 50% 35%, rgba(44, 54, 94, 0.14), transparent 68%),
+            linear-gradient(180deg, #f8fafc 0%, #e4faf5 100%)
+          `
+        : `
+            radial-gradient(ellipse 80% 60% at 70% 20%, rgba(4, 201, 166, 0.36), transparent 68%),
+            radial-gradient(ellipse 70% 60% at 20% 80%, rgba(4, 201, 166, 0.28), transparent 68%),
+            radial-gradient(ellipse 60% 50% at 60% 65%, rgba(45, 210, 246, 0.18), transparent 68%),
+            radial-gradient(ellipse 65% 40% at 50% 60%, rgba(44, 54, 94, 0.45), transparent 68%),
+            linear-gradient(180deg, #0f172a 0%, #152536 100%)
+          `;
+
     return (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: 'var(--bg-color)', padding: '20px' }}>
+        <div style={{ position: 'relative', width: '100%', minHeight: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', overflow: 'hidden', boxSizing: 'border-box' }}>
+            <div
+                style={{
+                    position: 'absolute',
+                    inset: 0,
+                    zIndex: 0,
+                    background: auroraBackground,
+                }}
+            />
             <style>{`.hide-scrollbar::-webkit-scrollbar { display: none; }`}</style>
 
             <div style={{
                 background: 'var(--white)', border: '1px solid var(--light-gray)',
                 borderRadius: '16px', overflow: 'hidden',
                 display: 'flex', width: '100%', maxWidth: '1000px', height: '600px',
-                boxShadow: '0 20px 50px rgba(0,0,0,0.08)', position: 'relative',
+                boxShadow: '0 20px 50px rgba(44, 54, 94, 0.14)', position: 'relative', zIndex: 1
             }}>
 
-                <Link to="/" style={{ position: 'absolute', top: '16px', left: '16px', zIndex: 50, textDecoration: 'none' }} title="Volver al inicio">
-                    <IconButton
-                        icon="fa-home"
-                        customColor="rgba(255, 255, 255, 0.15)"
-                    />
-                </Link>
+                <div style={{ position: 'absolute', top: '16px', left: '16px', zIndex: 50, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Link to="/" style={{ textDecoration: 'none' }} title="Volver al inicio">
+                        <IconButton
+                            icon="fa-home"
+                            customColor="rgba(255, 255, 255, 0.15)"
+                        />
+                    </Link>
+                    <button
+                        type="button"
+                        onClick={toggleTheme}
+                        title={isLight ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
+                        style={{
+                            width: '40px',
+                            height: '40px',
+                            borderRadius: '6px',
+                            border: 'none',
+                            background: 'rgba(255, 255, 255, 0.15)',
+                            color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            padding: 0,
+                        }}
+                    >
+                        {isLight ? <Moon size={18} /> : <Sun size={18} />}
+                    </button>
+                </div>
 
                 <div style={{
                     flex: 1, position: 'relative', display: 'flex', flexDirection: 'column',
-                    overflow: 'hidden', background: 'var(--color-dark)',
+                    overflow: 'hidden', background: '#2c365e',
                     padding: '32px 40px'
                 }}>
                     <div style={{ position: 'absolute', top: '-10%', left: '-10%', width: '300px', height: '300px', background: 'radial-gradient(circle, rgba(4, 201, 166, 0.25) 0%, transparent 70%)' }} />
                     <div style={{ position: 'absolute', bottom: '-10%', right: '-10%', width: '400px', height: '400px', background: 'radial-gradient(circle, rgba(4, 201, 166, 0.15) 0%, transparent 70%)' }} />
 
                     <div style={{ zIndex: 10, marginTop: 'auto', marginBottom: 'auto' }}>
-                        
-                        {/* ETIQUETA VERDE CON LOGO */}
+
                         <div style={{
-                            background: 'var(--color-primary)',
+                            background: '#04c9a6',
                             padding: '10px 20px',
                             borderRadius: '8px',
                             width: 'fit-content',
@@ -253,59 +298,57 @@ const FormularioContacto = () => {
                             justifyContent: 'center'
                         }}>
                             <img
-                                src={isLight
-                                    ? 'https://storage.googleapis.com/cursopractica-imagenes-2026/img-logos/Logo_modo_claro.png'
-                                    : 'https://storage.googleapis.com/cursopractica-imagenes-2026/img-logos/Logo_modo_oscuro.png'}
+                                src="https://storage.googleapis.com/cursopractica-imagenes-2026/img-logos/Logo_modo_claro.png"
                                 alt="4 Nexus Logo"
                                 style={{ height: '40px', objectFit: 'contain' }}
                             />
                         </div>
 
-                        <h1 style={{ color: 'var(--white)', fontSize: '28px', fontWeight: '800', lineHeight: '1.2', marginBottom: '12px' }}>
+                        <h1 style={{ color: '#ffffff', fontSize: '28px', fontWeight: '800', lineHeight: '1.2', marginBottom: '12px' }}>
                             Hablemos de tu próximo proyecto.
                         </h1>
 
-                        <p style={{ color: 'var(--light-gray)', fontSize: '14px', lineHeight: '1.6', marginBottom: '32px', maxWidth: '90%' }}>
+                        <p style={{ color: '#e2e8f0', fontSize: '14px', lineHeight: '1.6', marginBottom: '32px', maxWidth: '90%' }}>
                             Completa el formulario y nuestro equipo de soporte técnico y ventas se pondrá en contacto contigo a la brevedad.
                         </p>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: 'var(--white)' }}>
-                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '10px', borderRadius: '8px', color: 'var(--color-primary)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: '#ffffff' }}>
+                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '10px', borderRadius: '8px', color: '#04c9a6' }}>
                                     <Phone size={18} />
                                 </div>
                                 <div>
-                                    <span style={{ display: 'block', fontSize: '11px', color: 'var(--light-gray)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Llámanos</span>
+                                    <span style={{ display: 'block', fontSize: '11px', color: '#e2e8f0', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Llámanos</span>
                                     <span style={{ fontSize: '14px', fontWeight: '500' }}>+504 9595-2026</span>
                                 </div>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: 'var(--white)' }}>
-                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '10px', borderRadius: '8px', color: 'var(--color-primary)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: '#ffffff' }}>
+                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '10px', borderRadius: '8px', color: '#04c9a6' }}>
                                     <Mail size={18} />
                                 </div>
                                 <div>
-                                    <span style={{ display: 'block', fontSize: '11px', color: 'var(--light-gray)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Escríbenos</span>
+                                    <span style={{ display: 'block', fontSize: '11px', color: '#e2e8f0', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Escríbenos</span>
                                     <span style={{ fontSize: '14px', fontWeight: '500' }}>4nexus.contact@gmail.com</span>
                                 </div>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: 'var(--white)' }}>
-                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '10px', borderRadius: '8px', color: 'var(--color-primary)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: '#ffffff' }}>
+                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '10px', borderRadius: '8px', color: '#04c9a6' }}>
                                     <MapPin size={18} />
                                 </div>
                                 <div>
-                                    <span style={{ display: 'block', fontSize: '11px', color: 'var(--light-gray)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Ubicación</span>
+                                    <span style={{ display: 'block', fontSize: '11px', color: '#e2e8f0', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Ubicación</span>
                                     <span style={{ fontSize: '14px', fontWeight: '500' }}>Tegucigalpa, Honduras</span>
                                 </div>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: 'var(--white)' }}>
-                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '10px', borderRadius: '8px', color: 'var(--color-primary)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: '#ffffff' }}>
+                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '10px', borderRadius: '8px', color: '#04c9a6' }}>
                                     <Clock size={18} />
                                 </div>
                                 <div>
-                                    <span style={{ display: 'block', fontSize: '11px', color: 'var(--light-gray)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Horario</span>
+                                    <span style={{ display: 'block', fontSize: '11px', color: '#e2e8f0', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Horario</span>
                                     <span style={{ fontSize: '14px', fontWeight: '500' }}>Lun - Vie, 8:00 AM - 5:00 PM</span>
                                 </div>
                             </div>
