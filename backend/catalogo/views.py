@@ -1,18 +1,22 @@
-from django.db.models import Min, Exists, OuterRef, Count,Q
-from rest_framework import permissions, viewsets, mixins
+import os
+import uuid
+from django.core.files.storage import default_storage
+from django.db.models import Min, Exists, OuterRef, Count, Q
+from rest_framework import permissions, viewsets, mixins, status
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 from inventario.models import Inventario
 from .models import Categoria, Producto, Resenia
 from .serializers import (
     CategoriaSerializer, ProductoDetalleSerializer,
-    ProductoListaSerializer, ReseniaSerializer
+    ProductoListaSerializer, ReseniaSerializer,
+    ProductoAdminSerializer
 )
 
 LANDING_DEFAULT_LIMIT = 10
 
 class CategoriaViewSet(viewsets.ReadOnlyModelViewSet):
-    
     queryset = (
         Categoria.objects
         .annotate(
@@ -24,6 +28,11 @@ class CategoriaViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = CategoriaSerializer
     permission_classes = [permissions.AllowAny]
     authentication_classes = []
+
+class CategoriaAdminViewSet(viewsets.ModelViewSet):
+    queryset = Categoria.objects.all()
+    serializer_class = CategoriaSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
 class ProductoViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.AllowAny]
@@ -40,7 +49,7 @@ class ProductoViewSet(viewsets.ReadOnlyModelViewSet):
         qs = (
             Producto.objects.filter(activo=True)
             .select_related('categoria', 'articulo', 'suscripcion')
-            .prefetch_related('articulo__imagenes', 'variantes__atributos', 'variantes__inventarios', 'especificaciones')
+            .prefetch_related('imagenes', 'variantes__atributos', 'variantes__inventarios', 'especificaciones')
             .annotate(precio_desde=Min('variantes__precio'), disponible=Exists(hay_stock))
         )
         if self.action == 'landing':
@@ -65,6 +74,36 @@ class ProductoViewSet(viewsets.ReadOnlyModelViewSet):
 
         data = self.get_serializer(articulos + suscripciones, many=True).data
         return Response(data)
+
+class ProductoAdminViewSet(viewsets.ModelViewSet):
+    queryset = (
+        Producto.objects.all()
+        .select_related('categoria', 'articulo', 'suscripcion')
+        .prefetch_related('imagenes', 'variantes__atributos', 'especificaciones')
+    )
+    serializer_class = ProductoAdminSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    filterset_fields = ['categoria', 'tipo_producto', 'activo']
+    search_fields = ['nombre', 'descripcion', 'articulo__marca', 'articulo__modelo', 'variantes__sku']
+
+    @action(detail=False, methods=['post'], parser_classes=[MultiPartParser, FormParser])
+    def subir_imagen(self, request):
+        archivo = request.FILES.get('imagen')
+        if not archivo:
+            return Response({'error': 'No se recibió ninguna imagen.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        tipo_producto = request.data.get('tipo_producto', Producto.Tipo.ARTICULO)
+        carpeta = 'img_servicios' if tipo_producto == Producto.Tipo.SERVICIO else 'img_drones'
+
+        ext = os.path.splitext(archivo.name)[1].lower() or '.png'
+        nombre_archivo = f'{carpeta}/{uuid.uuid4().hex}{ext}'
+        ruta_guardada = default_storage.save(nombre_archivo, archivo)
+        url = default_storage.url(ruta_guardada)
+
+        if not url.startswith('http://') and not url.startswith('https://'):
+            url = request.build_absolute_uri(url)
+
+        return Response({'url_imagen': url}, status=status.HTTP_201_CREATED)
 
 class ReseniaViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     queryset = Resenia.objects.all()

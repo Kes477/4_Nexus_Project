@@ -40,6 +40,7 @@ class Mision(models.Model):
 
     categoria = models.CharField(max_length=50, help_text="Ej: fotografia, fumigacion, monitoreo, etc.")
     cliente_nombre = models.CharField(max_length=200, blank=True, null=True)
+    cliente_email = models.EmailField(blank=True, null=True)
     ubicacion = models.CharField(max_length=255)
     area_size = models.CharField(max_length=50, blank=True, null=True)
     fecha_programada = models.DateField()

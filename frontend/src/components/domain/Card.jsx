@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Check, Info, X } from "lucide-react";
+import { Check, Info, X, Cpu, Layers, ListChecks, ShieldCheck, Tag, Copy, Image as ImageIcon } from "lucide-react";
 import { useNavigate } from 'react-router-dom';
 import { Button } from "../ui/Button";
 import { getProducto } from "../../api/droneService";
@@ -17,38 +17,70 @@ const FilaDetalle = ({ label, valor }) => {
         <div
             style={{
                 display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'baseline',
-                gap: '10px',
-                fontSize: '13px',
-                padding: '3px 0',
+                flexDirection: 'column',
+                gap: '2px',
+                padding: '9px 11px',
+                background: 'var(--white)',
+                border: '1px solid var(--light-gray)',
+                borderRadius: '8px',
             }}
         >
-            <span style={{ color: 'var(--text-light)' }}>{label}</span>
-            <span style={{ color: 'var(--color-dark)', fontWeight: '600', textAlign: 'right' }}>
+            <span style={{ color: 'var(--text-light)', fontSize: '10px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                {label}
+            </span>
+            <span style={{ color: 'var(--color-dark)', fontSize: '13px', fontWeight: '700' }}>
                 {valor}
             </span>
         </div>
     );
 };
 
-const SectionTitle = ({ children }) => (
-    <h4
+const InfoSectionCard = ({ title, icon: Icon, children }) => (
+    <section
         style={{
-            color: 'var(--color-dark)',
-            fontSize: '11px',
-            margin: '0 0 6px 0',
-            textTransform: 'uppercase',
-            letterSpacing: '1px',
-            fontWeight: '700',
+            background: 'var(--bg-color)',
+            border: '1px solid var(--light-gray)',
+            borderRadius: '10px',
+            padding: '12px 14px',
+            marginBottom: '12px',
         }}
     >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+            {Icon && (
+                <div
+                    style={{
+                        width: '24px',
+                        height: '24px',
+                        borderRadius: '6px',
+                        background: 'rgba(4, 201, 166, 0.12)',
+                        color: 'var(--color-primary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    }}
+                >
+                    <Icon size={13} />
+                </div>
+            )}
+            <h4
+                style={{
+                    color: 'var(--color-dark)',
+                    fontSize: '11px',
+                    margin: 0,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.8px',
+                    fontWeight: '800',
+                }}
+            >
+                {title}
+            </h4>
+        </div>
         {children}
-    </h4>
+    </section>
 );
 
 const GridDos = ({ children }) => (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '2px 25px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px' }}>
         {children}
     </div>
 );
@@ -204,10 +236,54 @@ const PlaceholderCamera = () => {
 };
 
 const DetalleContenido = ({ detalle }) => {
+    const [copiadoKey, setCopiadoKey] = useState(null);
+    const [imagenActiva, setImagenActiva] = useState(0);
+
+    const copiarTexto = async (texto, clave) => {
+        if (!texto) return;
+        try {
+            await navigator.clipboard.writeText(texto);
+            setCopiadoKey(clave);
+            setTimeout(() => setCopiadoKey(null), 1500);
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const copyBtnStyle = (activo) => ({
+        background: 'var(--bg-color)',
+        border: `1px solid ${activo ? 'var(--color-primary)' : 'var(--light-gray)'}`,
+        color: activo ? 'var(--color-primary)' : 'var(--text-light)',
+        padding: '4px 6px',
+        borderRadius: '6px',
+        cursor: 'pointer',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        transition: 'all 0.2s ease',
+    });
+
     const especificaciones = detalle.especificaciones || [];
     const articulo = detalle.articulo;
     const variantes = detalle.variantes || [];
     const suscripcion = detalle.suscripcion;
+
+    const imagenesFuente = detalle.imagenes?.length
+        ? detalle.imagenes
+        : (articulo?.imagenes || []);
+
+    const imagenesOrdenadas = imagenesFuente.length
+        ? [...imagenesFuente]
+            .sort((a, b) => {
+                if (a.imagen_principal !== b.imagen_principal) return a.imagen_principal ? -1 : 1;
+                return (a.orden ?? 0) - (b.orden ?? 0);
+            })
+            .map(i => i.url_imagen)
+            .filter(Boolean)
+        : (detalle.imagen_principal ? [detalle.imagen_principal] : []);
+
+    const safeImgIdx = imagenesOrdenadas.length > 0 ? imagenActiva % imagenesOrdenadas.length : 0;
 
     const esServicio = detalle.tipo_producto === 'SERVICIO';
     const esSuscripcion = !!suscripcion;
@@ -222,117 +298,261 @@ const DetalleContenido = ({ detalle }) => {
         ? 'Planes disponibles'
         : esServicio
             ? 'Opciones de servicio'
-            : 'Variantes';
+            : 'Variantes y precios';
 
     return (
-        <div>
-            <div style={{ paddingRight: '40px', marginBottom: '10px' }}>
-                <h2 style={{ color: 'var(--color-dark)', fontSize: '20px', margin: '0 0 3px 0' }}>
-                    {detalle.nombre}
-                </h2>
-                {detalle.categoria && (
-                    <span style={{ color: 'var(--text-light)', fontSize: '12px' }}>
-                        {detalle.categoria}
-                    </span>
-                )}
-            </div>
+        <div
+            style={{
+                display: 'grid',
+                gridTemplateColumns: imagenesOrdenadas.length > 0 ? '340px 1fr' : '1fr',
+                gap: '24px',
+                alignItems: 'start',
+            }}
+        >
+            {imagenesOrdenadas.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', position: 'sticky', top: 0 }}>
+                    <div
+                        style={{
+                            width: '100%',
+                            height: '280px',
+                            borderRadius: '10px',
+                            overflow: 'hidden',
+                            border: '1px solid var(--light-gray)',
+                            background: 'var(--bg-color)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}
+                    >
+                        <img
+                            src={imagenesOrdenadas[safeImgIdx]}
+                            alt={detalle.nombre}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                    </div>
 
-            {detalle.descripcion && (
-                <p
-                    style={{
-                        color: 'var(--text-light)',
-                        fontSize: '13px',
-                        lineHeight: '1.5',
-                        margin: '0 0 14px 0',
-                    }}
-                >
-                    {detalle.descripcion}
-                </p>
+                    {imagenesOrdenadas.length > 1 && (
+                        <div
+                            className="modal-custom-scroll"
+                            style={{
+                                display: 'flex',
+                                gap: '8px',
+                                overflowX: 'auto',
+                                paddingBottom: '6px',
+                            }}
+                        >
+                            {imagenesOrdenadas.map((url, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => setImagenActiva(idx)}
+                                    style={{
+                                        width: '60px',
+                                        height: '48px',
+                                        padding: 0,
+                                        borderRadius: '6px',
+                                        overflow: 'hidden',
+                                        border: idx === safeImgIdx
+                                            ? '2px solid var(--color-primary)'
+                                            : '1px solid var(--light-gray)',
+                                        background: 'var(--bg-color)',
+                                        cursor: 'pointer',
+                                        flexShrink: 0,
+                                        opacity: idx === safeImgIdx ? 1 : 0.7,
+                                        transition: 'all 0.2s ease',
+                                    }}
+                                >
+                                    <img
+                                        src={url}
+                                        alt={`Miniatura ${idx + 1}`}
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                    />
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
             )}
 
-            {tieneFichaTecnica && (
-                <section style={{ marginBottom: '14px' }}>
-                    <SectionTitle>Ficha técnica</SectionTitle>
-                    <GridDos>
-                        <FilaDetalle label="Marca" valor={articulo.marca} />
-                        <FilaDetalle label="Modelo" valor={articulo.modelo} />
-                        <FilaDetalle label="Peso" valor={articulo.peso_kg ? `${articulo.peso_kg} kg` : null} />
-                        <FilaDetalle label="Dimensiones" valor={articulo.dimensiones} />
-                        <FilaDetalle label="Tiempo vuelo máx." valor={articulo.tiempo_vuelo_max_min ? `${articulo.tiempo_vuelo_max_min} min` : null} />
-                        <FilaDetalle label="Alcance máx." valor={articulo.alcance_max_km ? `${articulo.alcance_max_km} km` : null} />
-                    </GridDos>
-                </section>
-            )}
-
-            {suscripcion && (
-                <section style={{ marginBottom: '14px' }}>
-                    <SectionTitle>Detalles de suscripción</SectionTitle>
-                    <GridDos>
-                        <FilaDetalle label="Periodo" valor={`${suscripcion.periodo_facturacion_dias} días`} />
-                        <FilaDetalle label="Mantenimientos" valor={suscripcion.cantidad_mantenimientos_incluidos} />
-                        <FilaDetalle label="Cobertura" valor={suscripcion.nivel_cobertura} />
-                        <FilaDetalle label="Renovación" valor={suscripcion.renovacion_automatica ? 'Sí' : 'No'} />
-                    </GridDos>
-                </section>
-            )}
-
-            {especificaciones.length > 0 && (
-                <section style={{ marginBottom: '14px' }}>
-                    <SectionTitle>Especificaciones</SectionTitle>
-                    <GridDos>
-                        {especificaciones.map((esp, i) => (
-                            <FilaDetalle key={i} label={esp.clave_espec} valor={esp.valor_espec} />
-                        ))}
-                    </GridDos>
-                </section>
-            )}
-
-            {variantes.length > 0 && (
-                <section style={{ marginBottom: '14px' }}>
-                    <SectionTitle>{tituloVariantes}</SectionTitle>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                        {variantes.map((v) => (
-                            <div
-                                key={v.id}
+            <div style={{ minWidth: 0 }}>
+                <div style={{ paddingRight: '32px', marginBottom: '14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                        {detalle.categoria && (
+                            <span
                                 style={{
-                                    display: 'flex',
+                                    display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: '10px',
-                                    fontSize: '12px',
-                                    padding: '5px 10px',
-                                    background: 'var(--bg-color)',
-                                    borderRadius: '6px',
+                                    gap: '4px',
+                                    background: 'rgba(4, 201, 166, 0.12)',
+                                    color: 'var(--color-primary)',
+                                    fontSize: '11px',
+                                    fontWeight: '700',
+                                    padding: '3px 10px',
+                                    borderRadius: '20px',
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '0.5px',
                                 }}
                             >
-                                <span style={{ color: 'var(--color-dark)', fontWeight: '600', minWidth: '90px' }}>
-                                    {v.sku}
-                                </span>
-                                <span style={{ color: 'var(--text-light)', flex: 1 }}>
-                                    {v.atributos && v.atributos.length > 0
-                                        ? v.atributos.map((a) => `${a.nombre_atributo}: ${a.valor_atributo}`).join(' · ')
-                                        : ''}
-                                </span>
-                                <span style={{ color: 'var(--color-primary)', fontWeight: '700' }}>
-                                    {formatearPrecio(v.precio)}
-                                </span>
-                                {mostrarDisponibilidad && (
-                                    <span
-                                        style={{
-                                            fontSize: '10px',
-                                            color: v.disponible ? '#27ae60' : '#c0392b',
-                                            fontWeight: '700',
-                                            minWidth: '62px',
-                                            textAlign: 'right',
-                                        }}
-                                    >
-                                        {v.disponible ? 'Disponible' : 'Sin stock'}
-                                    </span>
-                                )}
-                            </div>
-                        ))}
+                                <Tag size={11} />
+                                {detalle.categoria}
+                            </span>
+                        )}
+                        {imagenesOrdenadas.length > 0 && (
+                            <span
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    background: 'var(--bg-color)',
+                                    border: '1px solid var(--light-gray)',
+                                    color: 'var(--text-light)',
+                                    fontSize: '11px',
+                                    fontWeight: '600',
+                                    padding: '3px 10px',
+                                    borderRadius: '20px',
+                                }}
+                            >
+                                <ImageIcon size={11} />
+                                {imagenesOrdenadas.length} {imagenesOrdenadas.length === 1 ? 'imagen' : 'imágenes'}
+                            </span>
+                        )}
                     </div>
-                </section>
-            )}
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+                        <h2 style={{ color: 'var(--color-dark)', fontSize: '21px', fontWeight: '900', margin: 0 }}>
+                            {detalle.nombre}
+                        </h2>
+                        <button
+                            type="button"
+                            onClick={() => copiarTexto(detalle.nombre, 'nombre')}
+                            title="Copiar nombre"
+                            style={copyBtnStyle(copiadoKey === 'nombre')}
+                        >
+                            {copiadoKey === 'nombre' ? <Check size={13} /> : <Copy size={13} />}
+                        </button>
+                    </div>
+
+                    {detalle.descripcion && (
+                        <p
+                            style={{
+                                color: 'var(--text-light)',
+                                fontSize: '13px',
+                                lineHeight: '1.55',
+                                margin: 0,
+                            }}
+                        >
+                            {detalle.descripcion}
+                        </p>
+                    )}
+                </div>
+
+                {tieneFichaTecnica && (
+                    <InfoSectionCard title="Ficha técnica" icon={Cpu}>
+                        <GridDos>
+                            <FilaDetalle label="Marca" valor={articulo.marca} />
+                            <FilaDetalle label="Modelo" valor={articulo.modelo} />
+                            <FilaDetalle label="Peso" valor={articulo.peso_kg ? `${articulo.peso_kg} kg` : null} />
+                            <FilaDetalle label="Dimensiones" valor={articulo.dimensiones} />
+                            <FilaDetalle label="Tiempo vuelo máx." valor={articulo.tiempo_vuelo_max_min ? `${articulo.tiempo_vuelo_max_min} min` : null} />
+                            <FilaDetalle label="Alcance máx." valor={articulo.alcance_max_km ? `${articulo.alcance_max_km} km` : null} />
+                        </GridDos>
+                    </InfoSectionCard>
+                )}
+
+                {suscripcion && (
+                    <InfoSectionCard title="Detalles de suscripción" icon={ShieldCheck}>
+                        <GridDos>
+                            <FilaDetalle label="Periodo" valor={`${suscripcion.periodo_facturacion_dias} días`} />
+                            <FilaDetalle label="Mantenimientos" valor={suscripcion.cantidad_mantenimientos_incluidos} />
+                            <FilaDetalle label="Cobertura" valor={suscripcion.nivel_cobertura} />
+                            <FilaDetalle label="Renovación" valor={suscripcion.renovacion_automatica ? 'Sí' : 'No'} />
+                        </GridDos>
+                    </InfoSectionCard>
+                )}
+
+                {especificaciones.length > 0 && (
+                    <InfoSectionCard title="Especificaciones" icon={ListChecks}>
+                        <GridDos>
+                            {especificaciones.map((esp, i) => (
+                                <FilaDetalle key={i} label={esp.clave_espec} valor={esp.valor_espec} />
+                            ))}
+                        </GridDos>
+                    </InfoSectionCard>
+                )}
+
+                {variantes.length > 0 && (
+                    <InfoSectionCard title={tituloVariantes} icon={Layers}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            {variantes.map((v) => (
+                                <div
+                                    key={v.id}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: '10px',
+                                        padding: '9px 12px',
+                                        background: 'var(--white)',
+                                        border: '1px solid var(--light-gray)',
+                                        borderRadius: '8px',
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: '140px' }}>
+                                        <span
+                                            style={{
+                                                fontFamily: 'monospace',
+                                                fontSize: '12px',
+                                                fontWeight: '700',
+                                                color: 'var(--color-dark)',
+                                                background: 'var(--bg-color)',
+                                                border: '1px solid var(--light-gray)',
+                                                padding: '3px 8px',
+                                                borderRadius: '6px',
+                                            }}
+                                        >
+                                            {v.sku}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => copiarTexto(v.sku, `sku-${v.id}`)}
+                                            title="Copiar SKU"
+                                            style={copyBtnStyle(copiadoKey === `sku-${v.id}`)}
+                                        >
+                                            {copiadoKey === `sku-${v.id}` ? <Check size={12} /> : <Copy size={12} />}
+                                        </button>
+                                        {v.atributos && v.atributos.length > 0 && (
+                                            <span style={{ color: 'var(--text-light)', fontSize: '12px' }}>
+                                                {v.atributos.map((a) => `${a.nombre_atributo}: ${a.valor_atributo}`).join(' · ')}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <span style={{ color: 'var(--color-primary)', fontWeight: '800', fontSize: '13.5px' }}>
+                                            {formatearPrecio(v.precio)}
+                                        </span>
+                                        {mostrarDisponibilidad && (
+                                            <span
+                                                style={{
+                                                    fontSize: '11px',
+                                                    fontWeight: '700',
+                                                    padding: '3px 9px',
+                                                    borderRadius: '20px',
+                                                    background: v.disponible ? 'rgba(39, 174, 96, 0.12)' : 'rgba(192, 57, 43, 0.12)',
+                                                    color: v.disponible ? '#27ae60' : '#c0392b',
+                                                }}
+                                            >
+                                                {v.disponible ? 'Disponible' : 'Sin stock'}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </InfoSectionCard>
+                )}
+            </div>
         </div>
     );
 };
@@ -376,7 +596,8 @@ const InfoModal = ({ productId, onClose }) => {
             style={{
                 position: 'fixed',
                 inset: 0,
-                background: 'rgba(0,0,0,0.55)',
+                background: 'rgba(15, 23, 42, 0.6)',
+                backdropFilter: 'blur(3px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -384,41 +605,63 @@ const InfoModal = ({ productId, onClose }) => {
                 padding: '20px',
             }}
         >
+            <style>{`
+                .modal-custom-scroll::-webkit-scrollbar {
+                    width: 6px;
+                    height: 6px;
+                }
+                .modal-custom-scroll::-webkit-scrollbar-track {
+                    background: transparent;
+                    border-radius: 10px;
+                }
+                .modal-custom-scroll::-webkit-scrollbar-thumb {
+                    background: rgba(4, 201, 166, 0.35);
+                    border-radius: 10px;
+                }
+                .modal-custom-scroll::-webkit-scrollbar-thumb:hover {
+                    background: rgba(4, 201, 166, 0.7);
+                }
+                .modal-custom-scroll {
+                    scrollbar-width: thin;
+                    scrollbar-color: rgba(4, 201, 166, 0.35) transparent;
+                }
+            `}</style>
             <div
                 onClick={(e) => e.stopPropagation()}
+                className="modal-custom-scroll"
                 style={{
                     background: 'var(--white)',
-                    borderRadius: '12px',
-                    padding: '22px 26px',
-                    width: '100%',
-                    maxWidth: '720px',
-                    maxHeight: '90vh',
+                    borderRadius: '14px',
+                    border: '1px solid var(--light-gray)',
+                    padding: '24px 28px',
+                    width: '94vw',
+                    maxWidth: '1040px',
+                    maxHeight: '88vh',
                     overflowY: 'auto',
+                    overflowX: 'hidden',
+                    boxSizing: 'border-box',
                     position: 'relative',
-                    boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+                    boxShadow: '0 24px 60px rgba(0,0,0,0.28)',
                 }}
             >
                 <button
+                    type="button"
                     onClick={onClose}
                     style={{
                         position: 'absolute',
-                        top: '14px',
-                        right: '14px',
-                        background: 'var(--bg-color)',
-                        border: '1px solid var(--light-gray)',
-                        borderRadius: '50%',
-                        width: '32px',
-                        height: '32px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
+                        top: '18px',
+                        right: '18px',
+                        background: 'none',
+                        border: 'none',
                         cursor: 'pointer',
-                        color: 'var(--color-dark)',
+                        color: 'var(--text-light)',
+                        display: 'flex',
+                        padding: '4px',
                         zIndex: 1,
                     }}
                     aria-label="Cerrar"
                 >
-                    <X size={16} />
+                    <X size={20} />
                 </button>
 
                 {cargando && (
@@ -441,6 +684,7 @@ const InfoModal = ({ productId, onClose }) => {
 
 const InfoButton = ({ onClick }) => (
     <button
+        type="button"
         onClick={(e) => {
             e.stopPropagation();
             e.preventDefault();
@@ -450,36 +694,41 @@ const InfoButton = ({ onClick }) => (
             position: 'absolute',
             top: '10px',
             right: '10px',
-            background: 'var(--white)',
-            border: '1px solid var(--light-gray)',
-            borderRadius: '50%',
-            width: '32px',
-            height: '32px',
+            background: 'rgba(255, 255, 255, 0.92)',
+            backdropFilter: 'blur(6px)',
+            border: '1px solid rgba(4, 201, 166, 0.35)',
+            borderRadius: '8px',
+            width: '30px',
+            height: '30px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
             zIndex: 20,
-            color: 'var(--color-dark)',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+            color: 'var(--color-primary)',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
             transition: 'all 0.2s ease',
         }}
         onMouseEnter={(e) => {
             e.currentTarget.style.background = 'var(--color-primary)';
             e.currentTarget.style.color = 'var(--white)';
+            e.currentTarget.style.transform = 'scale(1.06)';
+            e.currentTarget.style.boxShadow = '0 6px 16px rgba(4, 201, 166, 0.35)';
         }}
         onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'var(--white)';
-            e.currentTarget.style.color = 'var(--color-dark)';
+            e.currentTarget.style.background = 'rgba(255, 255, 255, 0.92)';
+            e.currentTarget.style.color = 'var(--color-primary)';
+            e.currentTarget.style.transform = 'scale(1)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.12)';
         }}
         aria-label="Ver información detallada"
         title="Ver información detallada"
     >
-        <Info size={16} />
+        <Info size={15} strokeWidth={2.4} />
     </button>
 );
 
-export const ServiceCard = ({ service, onSuscribir }) => {
+export const ServiceCard = ({ service, onSuscribir, buttonLabel = 'Seleccionar' }) => {
     const Icon = service.icon;
     const navigate = useNavigate();
     const [modalAbierto, setModalAbierto] = useState(false);
@@ -517,7 +766,7 @@ export const ServiceCard = ({ service, onSuscribir }) => {
                         padding: "2px 12px", borderRadius: "20px", fontSize: "10px", fontWeight: "bold",
                         textTransform: "uppercase", letterSpacing: "1px", zIndex: 10
                     }}>
-                        Recomendado
+                        Destacado
                     </span>
                 )}
 
@@ -571,7 +820,7 @@ export const ServiceCard = ({ service, onSuscribir }) => {
                     style={{ width: "100%", padding: "10px" }}
                     onClick={() => (onSuscribir ? onSuscribir() : navigate('/login'))}
                 >
-                    Seleccionar
+                    {buttonLabel}
                 </Button>
             </article>
 
@@ -585,9 +834,17 @@ export const ServiceCard = ({ service, onSuscribir }) => {
 export const ProductCard = ({ product, onCotizar, buttonLabel = 'Cotizar Equipo' }) => {
     const navigate = useNavigate();
     const [modalAbierto, setModalAbierto] = useState(false);
-    const [imgError, setImgError] = useState(false);
+    const [currentIdx, setCurrentIdx] = useState(0);
+    const [erroresImg, setErroresImg] = useState({});
 
-    const showPlaceholder = !product.image || imgError;
+    const imagenes = Array.isArray(product.images) && product.images.length > 0
+        ? product.images.filter(Boolean)
+        : (product.image ? [product.image] : []);
+
+    const safeIdx = imagenes.length > 0 ? currentIdx % imagenes.length : 0;
+    const imagenActual = imagenes[safeIdx];
+    const showPlaceholder = !imagenActual || erroresImg[safeIdx];
+    const tieneMultiples = imagenes.length > 1;
 
     return (
         <>
@@ -622,7 +879,7 @@ export const ProductCard = ({ product, onCotizar, buttonLabel = 'Cotizar Equipo'
                         padding: "2px 12px", borderRadius: "20px", fontSize: "10px", fontWeight: "bold",
                         textTransform: "uppercase", letterSpacing: "1px", zIndex: 10
                     }}>
-                        Recomendado
+                        Destacado
                     </span>
                 )}
 
@@ -638,17 +895,58 @@ export const ProductCard = ({ product, onCotizar, buttonLabel = 'Cotizar Equipo'
                         <PlaceholderCamera />
                     ) : (
                         <img
-                            src={product.image}
+                            src={imagenActual}
                             alt={product.name}
                             loading="lazy"
-                            onError={() => setImgError(true)}
+                            onError={() => setErroresImg(prev => ({ ...prev, [safeIdx]: true }))}
                             style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform 0.5s ease" }}
                             onMouseEnter={(e) => e.currentTarget.style.transform = "scale(1.05)"}
                             onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
                         />
                     )}
                     {!showPlaceholder && (
-                        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,0.3) 0%, transparent 40%)" }} />
+                        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,0.3) 0%, transparent 40%)", pointerEvents: "none" }} />
+                    )}
+
+                    {tieneMultiples && (
+                        <div
+                            style={{
+                                position: 'absolute',
+                                bottom: '8px',
+                                left: '50%',
+                                transform: 'translateX(-50%)',
+                                display: 'flex',
+                                gap: '5px',
+                                zIndex: 15,
+                                padding: '4px 8px',
+                                borderRadius: '999px',
+                                background: 'rgba(0, 0, 0, 0.25)',
+                                backdropFilter: 'blur(4px)',
+                            }}
+                        >
+                            {imagenes.map((_, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        e.preventDefault();
+                                        setCurrentIdx(idx);
+                                    }}
+                                    aria-label={`Ver imagen ${idx + 1}`}
+                                    style={{
+                                        width: idx === safeIdx ? '14px' : '6px',
+                                        height: '6px',
+                                        borderRadius: '999px',
+                                        border: 'none',
+                                        padding: 0,
+                                        cursor: 'pointer',
+                                        background: idx === safeIdx ? 'var(--color-primary)' : 'rgba(255, 255, 255, 0.8)',
+                                        transition: 'all 0.2s ease',
+                                    }}
+                                />
+                            ))}
+                        </div>
                     )}
                 </div>
 

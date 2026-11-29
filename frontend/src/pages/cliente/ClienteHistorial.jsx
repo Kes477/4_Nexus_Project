@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, X, Download, FileText } from 'lucide-react';
 import { Button, Badge, Alert, Loader, Tabs } from '../../components/ui';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+
 const ESTADOS = {
   COMPLETADO: { label: 'Completado', color: 'success' },
   RECHAZADO: { label: 'Rechazado', color: 'danger' },
@@ -25,7 +27,7 @@ export default function ClienteHistorial() {
   const [errorMsg, setErrorMsg] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
   const [historial, setHistorial] = useState([]);
-  
+
   const [busqueda, setBusqueda] = useState('');
   const [filtroActivo, setFiltroActivo] = useState('todos');
   const [exportando, setExportando] = useState(false);
@@ -34,44 +36,31 @@ export default function ClienteHistorial() {
 
   useEffect(() => {
     let activo = true;
-    
+
     const fetchHistorial = async () => {
       setLoading(true);
       setErrorMsg(null);
       try {
-        await new Promise(resolve => setTimeout(resolve, 800));
+        const token = localStorage.getItem('access_token');
+        const res = await fetch(`${API_URL}/auth/historial-servicios/`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
 
-        const mockData = [
-          { id: 'SRV-2026-015', type: 'Fumigación de Precisión', pilot: 'Javier Reyes', date: '2026-07-21T08:30:00', status: 'completed', location: 'Parcela 3 - Finca El Valle', duration: 0.75, area: '12 Hectáreas', dron: 'Agras T40' },
-          { id: 'SRV-2026-014', type: 'Mapeo Multiespectral NDVI', pilot: 'María Gómez', date: '2026-07-18T09:15:00', status: 'completed', location: 'Sector Norte - Finca El Valle', duration: 0.5, area: '8 Hectáreas', dron: 'Mavic 3M' },
-          { id: 'SRV-2026-013', type: 'Riego Focalizado', pilot: 'Roberto Varela', date: '2026-07-15T16:00:00', status: 'interrupted', location: 'Parcela 1 - Finca El Valle', duration: 0.33, area: '5 Hectáreas', dron: 'Agras T30' },
-          { id: 'SRV-2026-012', type: 'Transporte de Insumos', pilot: 'Sofía Reyes', date: '2026-07-10T11:00:00', status: 'completed', location: 'Bodega Central a Parcela 4', duration: 0.25, area: '15 kg', dron: 'FlyCart 30' },
-          { id: 'SRV-2026-011', type: 'Fumigación de Precisión', pilot: 'Carlos Mendoza', date: '2026-07-05T07:00:00', status: 'failed', location: 'Parcela 2 - Finca El Valle', duration: 0, area: '0 Hectáreas', dron: 'Agras T40' },
-          { id: 'SRV-2026-010', type: 'Mapeo Topográfico 3D', pilot: 'María Gómez', date: '2026-06-28T10:30:00', status: 'completed', location: 'Límites de la Finca', duration: 1.5, area: '50 Hectáreas', dron: 'Matrice 350 RTK' },
-        ];
+        if (!res.ok) {
+          throw new Error(
+            res.status === 403
+              ? 'No tienes permiso para consultar el historial.'
+              : 'Error al cargar el historial de servicios.'
+          );
+        }
 
-        const normalizados = mockData
-          .filter(m => ['completed', 'interrupted', 'failed'].includes(m.status))
-          .map(m => {
-            let estadoFinal = 'COMPLETADO';
-            if (m.status === 'interrupted') estadoFinal = 'CANCELADO';
-            if (m.status === 'failed') estadoFinal = 'RECHAZADO';
+        const data = await res.json();
+        const lista = Array.isArray(data) ? data : data.results ?? [];
 
-            return {
-              id: m.id,
-              codigo: m.id,
-              fecha: m.date,
-              ubicacion: m.location,
-              piloto: m.pilot,
-              servicio: m.type,
-              dron: m.dron,
-              duracion: m.duration,
-              area: m.area,
-              estado: estadoFinal,
-            };
-          });
-
-        if (activo) setHistorial(normalizados);
+        if (activo) setHistorial(lista);
       } catch (err) {
         if (activo) setErrorMsg(err.message || 'No se pudo cargar el historial.');
       } finally {
@@ -136,7 +125,9 @@ export default function ClienteHistorial() {
   const formatearFecha = (fecha) => {
     if (!fecha) return '—';
     try {
-      return new Date(fecha).toLocaleDateString('es-HN', {
+      const texto = String(fecha);
+      const iso = texto.length === 10 ? `${texto}T00:00:00` : texto;
+      return new Date(iso).toLocaleDateString('es-HN', {
         year: 'numeric', month: 'short', day: '2-digit'
       });
     } catch {
@@ -164,9 +155,31 @@ export default function ClienteHistorial() {
     setSuccessMsg(null);
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const token = localStorage.getItem('access_token');
+      const params = new URLSearchParams();
+      params.append('filtro', filtroActivo);
+      if (busqueda.trim()) params.append('busqueda', busqueda.trim());
+
+      const resp = await fetch(
+        `${API_URL}/auth/historial-servicios/exportar-pdf/?${params.toString()}`,
+        { headers: { 'Authorization': `Bearer ${token}` } }
+      );
+
+      if (!resp.ok) throw new Error('Error al generar el PDF');
+
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = `historial_servicios_${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      document.body.removeChild(enlace);
+      URL.revokeObjectURL(url);
+
       setSuccessMsg('PDF generado y descargado correctamente.');
-    } catch {
+    } catch (error) {
+      console.error(error);
       setErrorMsg('No se pudo generar el PDF. Intenta de nuevo.');
     } finally {
       setExportando(false);
@@ -213,8 +226,7 @@ export default function ClienteHistorial() {
       fontFamily: "'Roboto', sans-serif",
     }}>
       <div className="section-container" style={{ maxWidth: '1300px', margin: '0 auto' }}>
-        
-        {/* Encabezado Compacto */}
+
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px', marginBottom: '24px' }}>
           <div>
             <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>Historial de Servicios</h1>
@@ -247,7 +259,6 @@ export default function ClienteHistorial() {
           {successMsg && <Alert type="success" title="Listo" message={successMsg} onClose={() => setSuccessMsg(null)} />}
         </div>
 
-        {/* Barra de Filtros y Búsqueda */}
         <div style={{ ...cardStyle, padding: '20px', marginBottom: '20px' }}>
           <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '20px' }}>
             <div style={{ position: 'relative', flex: '1 1 320px', minWidth: '240px' }}>
@@ -292,15 +303,14 @@ export default function ClienteHistorial() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Tabs 
-              tabs={tabLabels} 
-              activeTab={tabIndex !== -1 ? tabIndex : 0} 
-              onChange={(index) => setFiltroActivo(FILTROS[index].id)} 
+            <Tabs
+              tabs={tabLabels}
+              activeTab={tabIndex !== -1 ? tabIndex : 0}
+              onChange={(index) => setFiltroActivo(FILTROS[index].id)}
             />
           </div>
         </div>
 
-        {/* Tabla de Historial */}
         <div style={{ ...cardStyle, overflow: 'hidden' }}>
           {loading ? (
             <Loader text="Cargando historial de servicios..." />
@@ -350,10 +360,10 @@ export default function ClienteHistorial() {
                     const metricasTexto = duracionFormateada && h.area
                       ? `${duracionFormateada} (${h.area})`
                       : (duracionFormateada || h.area || null);
-                    
+
                     return (
-                      <tr 
-                        key={h.id} 
+                      <tr
+                        key={h.id}
                         style={{ transition: 'background 0.2s' }}
                         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)'}
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
@@ -364,7 +374,7 @@ export default function ClienteHistorial() {
                             {formatearFecha(h.fecha)}
                           </div>
                         </td>
-                        
+
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '600', fontSize: '13px' }}>{h.ubicacion}</div>
                         </td>
@@ -372,11 +382,11 @@ export default function ClienteHistorial() {
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '600', fontSize: '13px' }}>{h.piloto}</div>
                         </td>
-                        
+
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '700', fontSize: '13px' }}>{h.servicio}</div>
                         </td>
-                        
+
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '600', fontSize: '13px' }}>{h.dron}</div>
                           {metricasTexto && (
@@ -385,7 +395,7 @@ export default function ClienteHistorial() {
                             </div>
                           )}
                         </td>
-                        
+
                         <td style={tdStyle}>
                           <Badge text={estadoInfo.label} color={estadoInfo.color} />
                         </td>
@@ -397,7 +407,6 @@ export default function ClienteHistorial() {
             </div>
           )}
 
-          {/* Footer de la tabla */}
           <div style={{
             padding: '16px 20px',
             borderTop: '1px solid var(--light-gray)',

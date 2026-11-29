@@ -6,16 +6,18 @@ necesita CAI y rango autorizado por el SAR.
 Este Documento se utiliza únicamente con fines Demostrativos y Educativos para la Clase De Ingeniería de Software 
 """
 
+import os
 from io import BytesIO
 from xml.sax.saxutils import escape
 
 from django.conf import settings
 from django.utils import timezone
+from reportlab.graphics.shapes import Drawing, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .models import TransaccionPago
 
@@ -24,12 +26,7 @@ COLOR_SUAVE = colors.HexColor('#F2F5F7')
 COLOR_TEXTO = colors.HexColor('#333333')
 
 
-# ============================================================
-# REGLAS (las usa la vista y el serializer)
-# ============================================================
-
 def pago_aprobado(pedido):
-    "La última transacción aprobada del pedido, o None."
     return (pedido.transacciones
             .filter(estado_pago=TransaccionPago.Estado.APROBADO)
             .select_related('metodo_pago')
@@ -38,17 +35,12 @@ def pago_aprobado(pedido):
 
 
 def puede_facturar(pedido):
-    "Solo se factura lo que ya se cobró."
     return pago_aprobado(pedido) is not None
 
 
 def numero_factura(pedido):
     return f'FAC-{pedido.pk:06d}'
 
-
-# ============================================================
-# FORMATO
-# ============================================================
 
 def _lempiras(valor):
     return f'L {valor:,.2f}'
@@ -59,8 +51,6 @@ def _fecha(valor):
 
 
 def _descripcion(detalle):
-    "Texto de la línea. Si el pedido es de una reparación, dice qué equipo y qué orden."
-    # escape(): los textos del usuario no deben romper el formato de reportlab (&, <, >)
     texto = f'{escape(detalle.variante.producto.nombre)} <font size="7" color="#777777">({escape(detalle.variante.sku)})</font>'
     orden = getattr(detalle.pedido, 'orden_reparacion', None)
     if orden is not None:
@@ -79,12 +69,24 @@ def _forma_de_pago(pago):
     return texto
 
 
-# ============================================================
-# PDF
-# ============================================================
+def _obtener_logo():
+    try:
+        ruta_logo = os.path.join(settings.BASE_DIR, 'staticfiles', 'img', 'Logo_modo_claro.png')
+        if not os.path.exists(ruta_logo):
+            raise FileNotFoundError(f"No existe en: {ruta_logo}")
+
+        return Image(ruta_logo, width=40 * mm, height=12 * mm)
+    except Exception as e:
+        print(f"\n[!] ERROR LOGO: {e}")
+        print("[!] Usando texto de respaldo en el encabezado.\n")
+
+        d = Drawing(40 * mm, 12 * mm)
+        s = String(0, 3 * mm, "4 NEXUS", fontName="Helvetica-Bold", fontSize=16, fillColor=COLOR_MARCA)
+        d.add(s)
+        return d
+
 
 def generar_factura_pdf(pedido):
-    "Devuelve los bytes del PDF de la factura del pedido."
     buffer = BytesIO()
     doc = SimpleDocTemplate(
         buffer, pagesize=letter,
@@ -94,16 +96,14 @@ def generar_factura_pdf(pedido):
 
     estilos = getSampleStyleSheet()
     normal = ParagraphStyle('normal', parent=estilos['Normal'], fontSize=9, leading=12, textColor=COLOR_TEXTO)
-    titulo = ParagraphStyle('titulo', parent=normal, fontSize=20, leading=24, textColor=COLOR_MARCA)
     derecha = ParagraphStyle('derecha', parent=normal, alignment=2)
 
     pago = pago_aprobado(pedido)
     cliente = pedido.usuario
     elementos = []
 
-    # --- Encabezado: empresa | número de factura ---
     encabezado = Table([[
-        Paragraph('<b>4 NEXUS</b>', titulo),
+        _obtener_logo(),
         Paragraph(
             f'<b><font size="14">FACTURA</font></b><br/>'
             f'No. <b>{numero_factura(pedido)}</b><br/>'
@@ -119,7 +119,6 @@ def generar_factura_pdf(pedido):
     ]))
     elementos += [encabezado, Spacer(1, 6 * mm)]
 
-    # --- Cliente ---
     datos_cliente = (
         f'<b>Cliente:</b> {escape(cliente.get_full_name() or cliente.email)}<br/>'
         f'<b>Identificación:</b> {escape(getattr(cliente, "no_identificacion", "") or "—")}<br/>'
@@ -133,7 +132,6 @@ def generar_factura_pdf(pedido):
         )
     elementos += [Paragraph(datos_cliente, normal), Spacer(1, 6 * mm)]
 
-    # --- Detalle ---
     filas = [['Descripción', 'Cant.', 'Precio unit.', 'Subtotal']]
     for detalle in pedido.detalles.select_related('variante__producto'):
         filas.append([
@@ -157,7 +155,6 @@ def generar_factura_pdf(pedido):
     ]))
     elementos += [tabla, Spacer(1, 4 * mm)]
 
-    # --- Totales (solo se muestran las filas que aplican) ---
     tasa = int(settings.VENTAS_TASA_ISV * 100)
     totales = [['Subtotal', _lempiras(pedido.subtotal)]]
     if pedido.total_descuento:
@@ -180,14 +177,12 @@ def generar_factura_pdf(pedido):
     ]))
     elementos += [tabla_totales, Spacer(1, 8 * mm)]
 
-    # --- Pago ---
     elementos.append(Paragraph(
         f'<b>Forma de pago:</b> {_forma_de_pago(pago)}<br/>'
         f'<b>Fecha de pago:</b> {_fecha(pago.fecha_pago if pago else None)}',
         normal,
     ))
 
-    # --- Pie en cada página ---
     def pie(canvas, documento):
         canvas.saveState()
         canvas.setFont('Helvetica', 7)

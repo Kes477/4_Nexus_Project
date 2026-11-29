@@ -152,26 +152,26 @@ class AtributoVariante(models.Model):
     def __str__(self):
         return f'{self.nombre_atributo}: {self.valor_atributo}'
 
-class ImagenArticulo(models.Model):
-    articulo = models.ForeignKey(Articulo, on_delete=models.CASCADE, related_name='imagenes')
+class ImagenProducto(models.Model):
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='imagenes')
     url_imagen = models.URLField(max_length=500)
     imagen_principal = models.BooleanField(default=False)
     orden = models.PositiveIntegerField(default=0)
 
     class Meta:
-        verbose_name = 'imagen de artículo'
-        verbose_name_plural = 'imágenes de artículo'
+        verbose_name = 'imagen de producto'
+        verbose_name_plural = 'imágenes de producto'
         ordering = ['orden']
         constraints = [
             models.UniqueConstraint(
-                fields=['articulo'],
+                fields=['producto'],
                 condition=Q(imagen_principal=True),
-                name='una_imagen_principal_por_articulo',
+                name='una_imagen_principal_por_producto',
             ),
         ]
 
     def __str__(self):
-        return f'Imagen {self.orden} de {self.articulo}'
+        return f'Imagen {self.orden} de {self.producto}'
 
 class Resenia(models.Model):
     producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='resenias')

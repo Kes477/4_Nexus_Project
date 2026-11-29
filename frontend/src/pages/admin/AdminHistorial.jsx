@@ -1,211 +1,684 @@
-import React, { useState } from 'react';
-import { Download, Eye, Calendar, MapPin, User, ShieldAlert } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Search, X, Download, FileText, Eye, Calendar, User, ShieldAlert, Layers, Shield, Activity, } from 'lucide-react';
 
-import { Button, SearchBar, Select, Badge, Modal, SectionHeading } from '../../components/ui';
+import { Button, Badge, Modal, SectionHeading, Loader, Alert, Tabs, } from '../../components/ui';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+
+const ESTADO_BADGE = {
+  COMPLETADO: { label: 'Completado', color: 'success' },
+  PENDIENTE: { label: 'Pendiente', color: 'warning' },
+  CANCELADO: { label: 'Cancelado', color: 'danger' },
+};
+
+const SEVERIDAD_COLOR = {
+  Baja: 'success',
+  Media: 'warning',
+  Alta: 'danger',
+  Crítico: 'danger',
+  Critico: 'danger',
+};
+
+const FILTROS = [
+  { id: 'all', label: 'Todos' },
+  { id: 'COMPLETADO', label: 'Completados' },
+  { id: 'PENDIENTE', label: 'Pendientes' },
+  { id: 'CANCELADO', label: 'Cancelados/Rechazados' },
+];
+
+const FILTRO_A_ESTADO = {
+  all: null,
+  COMPLETADO: 'COMPLETADO',
+  PENDIENTE: 'PENDIENTE',
+  CANCELADO: 'CANCELADO',
+};
+
+const tieneDato = (valor) => {
+  if (valor === null || valor === undefined) return false;
+  const s = String(valor).trim().toLowerCase();
+  return (
+    s !== '' &&
+    s !== '—' &&
+    s !== '-' &&
+    s !== 'n/a' &&
+    s !== 'no registrada' &&
+    s !== 'no registrado'
+  );
+};
+
+const capitalizarTipo = (tipo) =>
+  String(tipo || '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (l) => l.toUpperCase());
+
+function InfoCard({ icon, label, value }) {
+  return (
+    <div style={{
+      padding: '14px 16px',
+      backgroundColor: 'var(--bg-color)',
+      borderRadius: '8px',
+      border: '1px solid var(--light-gray)',
+      height: '100%',
+      boxSizing: 'border-box'
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+        {icon}
+        <span style={{
+          fontSize: '11px',
+          fontWeight: '700',
+          color: 'var(--text-light)',
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px',
+        }}>
+          {label}
+        </span>
+      </div>
+      <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--color-dark)', wordBreak: 'break-word' }}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function DetalleParrafo({ texto }) {
+  if (!texto) return <span style={{ color: 'var(--color-dark)' }}>Sin detalle adicional.</span>;
+
+  const partes = texto.split('. ').filter(Boolean);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+      {partes.map((parte, idx) => {
+        const textoLimpio = parte.endsWith('.') ? parte : `${parte}.`;
+        const colonIndex = textoLimpio.indexOf(':');
+
+        if (colonIndex !== -1) {
+          const key = textoLimpio.substring(0, colonIndex + 1);
+          const val = textoLimpio.substring(colonIndex + 1);
+          return (
+            <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+              <div style={{
+                marginTop: '7px',
+                width: '6px',
+                height: '6px',
+                borderRadius: '50%',
+                backgroundColor: 'var(--text-light)', // Se ajustó al tema oscuro
+                flexShrink: 0,
+              }} />
+              <span style={{ lineHeight: 1.5, color: 'var(--color-dark)' }}>
+                <strong style={{ color: 'var(--color-dark)', marginRight: '4px' }}>{key}</strong>
+                {val.trim()}
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+            <div style={{
+              marginTop: '7px',
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              backgroundColor: 'var(--text-light)',
+              flexShrink: 0,
+            }} />
+            <span style={{ lineHeight: 1.5, color: 'var(--color-dark)' }}>
+              {textoLimpio}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function AdminHistorial() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedLog, setSelectedLog] = useState(null);
 
-  const logs = [
-    { id: 'ADM-2026-301', targetModule: 'Módulo de Usuarios', responsible: 'Lic. Claudia Benítez', date: '21 Jul 2026, 08:30 AM', status: 'completed', terminalIp: '192.168.1.45', actionDetails: 'Asignación de privilegios avanzados a nuevos operadores de campo.', securityLevel: 'Alto', duration: '15 min', affectedCount: '12 usuarios' },
-    { id: 'ADM-2026-300', targetModule: 'Servidor Central', responsible: 'Ing. Fernando Rivas', date: '21 Jul 2026, 07:15 AM', status: 'completed', terminalIp: '192.168.1.12', actionDetails: 'Modificación de umbrales de alerta por ráfagas de viento y protocolos RTH.', securityLevel: 'Crítico', duration: '45 min', affectedCount: '4 servidores' },
-    { id: 'ADM-2026-299', targetModule: 'Subsistema de Respaldo', responsible: 'Lic. Claudia Benítez', date: '20 Jul 2026, 04:00 PM', status: 'interrupted', terminalIp: '192.168.1.45', actionDetails: 'Verificación de integridad y cifrado de los respaldos semanales.', securityLevel: 'Medio', duration: '30 min', affectedCount: '1 base de datos' },
-    { id: 'ADM-2026-298', targetModule: 'Control de Acceso', responsible: 'Lic. Patricia Solís', date: '20 Jul 2026, 11:00 AM', status: 'completed', terminalIp: '192.168.1.88', actionDetails: 'Baja administrativa por término de contrato temporal de pilotaje.', securityLevel: 'Alto', duration: '10 min', affectedCount: '3 usuarios' },
-    { id: 'ADM-2026-297', targetModule: 'Pasarela RTK', responsible: 'Ing. Fernando Rivas', date: '19 Jul 2026, 02:00 PM', status: 'failed', terminalIp: '192.168.1.12', actionDetails: 'Cambio de proveedor de enlaces móviles principales por redundancia.', securityLevel: 'Crítico', duration: '75 min', affectedCount: '8 dispositivos' },
-    { id: 'ADM-2026-296', targetModule: 'Firewall Perimetral', responsible: 'Lic. Claudia Benítez', date: '18 Jul 2026, 09:00 AM', status: 'completed', terminalIp: '192.168.1.45', actionDetails: 'Inspección de intentos de acceso fallidos desde redes externas.', securityLevel: 'Medio', duration: '50 min', affectedCount: 'Todos los nodos' },
-  ];
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
+  const [formatoExportando, setFormatoExportando] = useState(null);
 
-  const filteredLogs = logs.filter(log => {
-    const matchesSearch = 
-      log.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.targetModule.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.responsible.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesStatus = statusFilter === 'all' || log.status === statusFilter;
-    
-    return matchesSearch && matchesStatus;
-  });
+  const searchInputRef = useRef(null);
 
-  const getStatusBadge = (status) => {
-    if (status === 'completed') return <Badge text="Completado" color="success" />;
-    if (status === 'interrupted') return <Badge text="Pausado" color="warning" />;
-    return <Badge text="Abortado" color="danger" />;
+  useEffect(() => {
+    let activo = true;
+
+    const cargarBitacora = async () => {
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        const token = localStorage.getItem('access_token');
+        const res = await fetch(`${API_URL}/gestion/auditoria/`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (!res.ok) {
+          throw new Error(
+            res.status === 403
+              ? 'No tienes permisos de administrador para ver esta bitácora.'
+              : 'Error al cargar la bitácora de auditoría.'
+          );
+        }
+
+        const data = await res.json();
+        if (activo) setLogs(Array.isArray(data) ? data : data.results ?? []);
+      } catch (err) {
+        if (activo) setErrorMsg(err.message || 'No se pudo cargar la bitácora.');
+      } finally {
+        if (activo) setLoading(false);
+      }
+    };
+
+    cargarBitacora();
+    return () => { activo = false; };
+  }, []);
+
+  const filteredLogs = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    const estadoFiltro = FILTRO_A_ESTADO[statusFilter];
+
+    return logs.filter((log) => {
+      const cumpleEstado = !estadoFiltro || log.status === estadoFiltro;
+      if (!cumpleEstado) return false;
+      if (!term) return true;
+
+      return (
+        String(log.id || '').toLowerCase().includes(term) ||
+        String(log.targetModule || '').toLowerCase().includes(term) ||
+        String(log.responsible || '').toLowerCase().includes(term) ||
+        String(log.action || '').toLowerCase().includes(term) ||
+        String(log.actionDetails || '').toLowerCase().includes(term)
+      );
+    });
+  }, [logs, searchQuery, statusFilter]);
+
+  const conteosTabs = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    const base = logs.filter((log) => {
+      if (!term) return true;
+      return (
+        String(log.id || '').toLowerCase().includes(term) ||
+        String(log.targetModule || '').toLowerCase().includes(term) ||
+        String(log.responsible || '').toLowerCase().includes(term) ||
+        String(log.action || '').toLowerCase().includes(term) ||
+        String(log.actionDetails || '').toLowerCase().includes(term)
+      );
+    });
+    const result = {};
+    for (const f of FILTROS) {
+      const estado = FILTRO_A_ESTADO[f.id];
+      result[f.id] = estado
+        ? base.filter(log => log.status === estado).length
+        : base.length;
+    }
+    return result;
+  }, [logs, searchQuery]);
+
+  const tabLabels = useMemo(
+    () =>
+      FILTROS.map((f) => {
+        const c = conteosTabs[f.id] || 0;
+        return c > 0 ? `${f.label} (${c})` : f.label;
+      }),
+    [conteosTabs]
+  );
+
+  const limpiarBusqueda = () => {
+    setSearchQuery('');
+    if (searchInputRef.current) searchInputRef.current.focus();
   };
 
-  const tableHeaderStyle = {
-    backgroundColor: 'var(--bg-color)',
-    borderBottom: '2px solid var(--light-gray)',
-    padding: '16px',
-    fontSize: '13px',
-    fontWeight: 'bold',
+  const getStatusBadge = (status) => {
+    const info = ESTADO_BADGE[status] || { label: status, color: 'dark' };
+    return <Badge text={info.label} color={info.color} />;
+  };
+
+  const exportar = async (formato) => {
+    if (filteredLogs.length === 0) {
+      setErrorMsg('No hay registros para exportar con los filtros actuales.');
+      return;
+    }
+
+    setFormatoExportando(formato);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      const token = localStorage.getItem('access_token');
+      const params = new URLSearchParams();
+      if (statusFilter !== 'all') params.append('estado', statusFilter);
+      if (searchQuery.trim()) params.append('busqueda', searchQuery.trim());
+
+      const ruta = formato === 'csv' ? 'exportar-csv' : 'exportar-pdf';
+      const ext = formato === 'csv' ? 'csv' : 'pdf';
+
+      const resp = await fetch(
+        `${API_URL}/gestion/auditoria/${ruta}/?${params.toString()}`,
+        { headers: { 'Authorization': `Bearer ${token}` } }
+      );
+
+      if (!resp.ok) throw new Error('Error al generar el reporte.');
+
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = `bitacora_auditoria_${new Date().toISOString().slice(0, 10)}.${ext}`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      document.body.removeChild(enlace);
+      URL.revokeObjectURL(url);
+
+      setSuccessMsg(`Reporte ${ext.toUpperCase()} generado correctamente.`);
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('No se pudo exportar el reporte.');
+    } finally {
+      setFormatoExportando(null);
+    }
+  };
+
+  const cardStyle = {
+    backgroundColor: 'var(--white)',
+    border: '1px solid var(--light-gray)',
+    borderRadius: '12px',
+    boxShadow: '0 4px 15px rgba(0,0,0,0.03)',
+  };
+
+  const thStyle = {
+    textAlign: 'left',
+    padding: '14px 16px',
+    fontSize: '11px',
+    fontWeight: '800',
     color: 'var(--text-light)',
     textTransform: 'uppercase',
     letterSpacing: '0.5px',
-    textAlign: 'left'
+    borderBottom: '2px solid var(--light-gray)',
+    backgroundColor: 'var(--bg-color)',
+    whiteSpace: 'nowrap',
   };
 
-  const tableCellStyle = {
+  const tdStyle = {
     padding: '16px',
-    fontSize: '14px',
+    fontSize: '13px',
+    color: 'var(--color-dark)',
     borderBottom: '1px solid var(--light-gray)',
-    color: 'var(--color-dark)'
+    verticalAlign: 'middle',
   };
+
+  const tabIndex = FILTROS.findIndex(f => f.id === statusFilter);
+  const ocupado = formatoExportando !== null;
 
   return (
-    <div style={{ 
-      width: '100%', 
-      minHeight: '100vh', 
-      padding: '32px 48px', 
+    <div style={{
+      width: '100%',
+      minHeight: '100vh',
+      padding: '32px 24px',
       boxSizing: 'border-box',
       backgroundColor: 'var(--bg-color)',
-      color: 'var(--color-dark)',
-      fontFamily: "'Roboto', sans-serif"
+      fontFamily: "'Roboto', sans-serif",
     }}>
-      
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px', marginBottom: '32px', paddingBottom: '20px', borderBottom: '1px solid var(--light-gray)' }}>
-        <SectionHeading 
-          eyebrow="Auditoría" 
-          title="Panel de Control y Bitácora" 
-          description="Registro detallado de cambios de configuración y auditorías de seguridad."
-        />
-        <div style={{ paddingBottom: '30px' }}>
-           <Badge text={`${logs.length} registros totales`} color="primary" />
-        </div>
-        <Button variant="primary" style={{ marginBottom: '30px' }}>
-          <Download size={18} style={{ marginRight: '8px' }}/> Exportar Bitácora (CSV)
-        </Button>
-      </div>
+      <div className="section-container" style={{ maxWidth: '1300px', margin: '0 auto' }}>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '16px', marginBottom: '24px', backgroundColor: 'var(--white)', padding: '16px', borderRadius: '8px', border: '1px solid var(--light-gray)' }}>
-        <div style={{ flex: 1, minWidth: '250px', maxWidth: '400px' }}>
-          <SearchBar 
-            placeholder="Buscar por ID, módulo o responsable..." 
-            value={searchQuery} 
-            onChange={(e) => setSearchQuery(e.target.value)} 
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          flexWrap: 'wrap',
+          gap: '20px',
+          marginBottom: '24px',
+        }}>
+          <SectionHeading
+            title="Panel de Auditoría"
+            description="Registro de eventos administrativos del sistema: usuarios, solicitudes, misiones y seguridad."
           />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Select 
-            options={[
-              { value: "all", label: "Todos los estados" }, 
-              { value: "completed", label: "Completados" },
-              { value: "interrupted", label: "Pausados" },
-              { value: "failed", label: "Abortados" }
-            ]} 
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          />
-        </div>
-      </div>
 
-      <div style={{ backgroundColor: 'var(--white)', border: '1px solid var(--light-gray)', borderRadius: '8px', overflow: 'hidden', width: '100%', boxShadow: '0 4px 15px rgba(0,0,0,0.03)' }}>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '800px' }}>
-            <thead>
-              <tr>
-                <th style={tableHeaderStyle}>ID / Fecha</th>
-                <th style={tableHeaderStyle}>Módulo Afectado</th>
-                <th style={tableHeaderStyle}>Responsable</th>
-                <th style={{ ...tableHeaderStyle, textAlign: 'center' }}>Estado</th>
-                <th style={{ ...tableHeaderStyle, textAlign: 'center' }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredLogs.length > 0 ? (
-                filteredLogs.map(log => (
-                  <tr 
-                    key={log.id} 
-                    style={{ transition: 'background-color 0.2s', cursor: 'pointer' }} 
-                    onClick={() => setSelectedLog(log)}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-color)'} 
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                  >
-                    <td style={tableCellStyle}>
-                      <div style={{ fontWeight: 'bold', color: 'var(--color-primary)' }}>{log.id}</div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-light)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                        <Calendar size={12} /> {log.date}
-                      </div>
-                    </td>
-                    <td style={{ ...tableCellStyle, fontWeight: 'bold' }}>{log.targetModule}</td>
-                    <td style={tableCellStyle}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <User size={14} color="var(--text-light)" /> {log.responsible}
-                      </div>
-                    </td>
-                    <td style={{ ...tableCellStyle, textAlign: 'center' }}>
-                      {getStatusBadge(log.status)}
-                    </td>
-                    <td style={{ ...tableCellStyle, textAlign: 'center' }}>
-                      <Button variant="outline-dark" size="sm">
-                        <Eye size={14} style={{ marginRight: '6px' }} /> Ver Detalle
-                      </Button>
-                    </td>
-                  </tr>
-                ))
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <Badge
+              text={`${filteredLogs.length} de ${logs.length} registros`}
+              color="primary"
+            />
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => exportar('csv')}
+              disabled={ocupado || filteredLogs.length === 0}
+            >
+              {formatoExportando === 'csv' ? (
+                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <i className="fas fa-circle-notch fa-spin"></i> Generando...
+                </span>
               ) : (
-                <tr>
-                  <td colSpan="5" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-light)' }}>
-                    No se encontraron registros con los filtros actuales.
-                  </td>
-                </tr>
+                <>
+                  <FileText size={14} style={{ marginRight: '6px' }} /> Exportar CSV
+                </>
               )}
-            </tbody>
-          </table>
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => exportar('pdf')}
+              disabled={ocupado || filteredLogs.length === 0}
+            >
+              {formatoExportando === 'pdf' ? (
+                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <i className="fas fa-circle-notch fa-spin"></i> Generando...
+                </span>
+              ) : (
+                <>
+                  <Download size={14} style={{ marginRight: '6px' }} /> Exportar PDF
+                </>
+              )}
+            </Button>
+          </div>
         </div>
+
+        <div style={{ marginBottom: '20px' }}>
+          {errorMsg && (
+            <Alert type="danger" title="Atención" message={errorMsg} onClose={() => setErrorMsg(null)} />
+          )}
+          {successMsg && (
+            <Alert type="success" title="Listo" message={successMsg} onClose={() => setSuccessMsg(null)} />
+          )}
+        </div>
+
+        <div style={{ ...cardStyle, padding: '20px', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '20px' }}>
+            <div style={{ position: 'relative', flex: '1 1 320px', minWidth: '240px' }}>
+              <div style={{
+                position: 'absolute',
+                left: '16px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-light)',
+                zIndex: 1,
+              }}>
+                <Search size={18} />
+              </div>
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar por ID, módulo, responsable o acción..."
+                style={{
+                  width: '100%',
+                  padding: '12px 40px 12px 44px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--light-gray)',
+                  fontSize: '14px',
+                  color: 'var(--color-dark)',
+                  backgroundColor: 'var(--bg-color)',
+                  outline: 'none',
+                  boxSizing: 'border-box',
+                  transition: 'border 0.2s',
+                }}
+                onFocus={(e) => e.target.style.borderColor = 'var(--color-primary)'}
+                onBlur={(e) => e.target.style.borderColor = 'var(--light-gray)'}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={limpiarBusqueda}
+                  style={{
+                    position: 'absolute',
+                    right: '12px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: 'var(--text-light)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
+            <Tabs
+              tabs={tabLabels}
+              activeTab={tabIndex !== -1 ? tabIndex : 0}
+              onChange={(index) => setStatusFilter(FILTROS[index].id)}
+            />
+          </div>
+        </div>
+
+        <div style={{ ...cardStyle, overflow: 'hidden' }}>
+          {loading ? (
+            <Loader text="Cargando bitácora de auditoría..." />
+          ) : filteredLogs.length === 0 ? (
+            <div style={{ padding: '60px 20px', textAlign: 'center' }}>
+              <FileText size={48} color="var(--text-light)" style={{ marginBottom: '16px', opacity: 0.5 }} />
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: 'var(--color-dark)' }}>
+                No se encontraron registros
+              </h3>
+              <p style={{ margin: '8px 0 0 0', fontSize: '14px', color: 'var(--text-light)' }}>
+                {searchQuery.trim() || statusFilter !== 'all'
+                  ? 'Ajusta la búsqueda o los filtros para ver resultados.'
+                  : 'Aún no hay eventos registrados en la bitácora.'}
+              </p>
+              {(searchQuery.trim() || statusFilter !== 'all') && (
+                <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center', gap: '12px' }}>
+                  {searchQuery.trim() && (
+                    <Button variant="outline-dark" size="sm" onClick={limpiarBusqueda}>
+                      <X size={14} style={{ marginRight: '6px' }} /> Limpiar búsqueda
+                    </Button>
+                  )}
+                  {statusFilter !== 'all' && (
+                    <Button variant="outline-dark" size="sm" onClick={() => setStatusFilter('all')}>
+                      Ver todos
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={thStyle}>ID / Fecha</th>
+                    <th style={thStyle}>Módulo Afectado</th>
+                    <th style={thStyle}>Responsable</th>
+                    <th style={{ ...thStyle, textAlign: 'center' }}>Estado</th>
+                    <th style={{ ...thStyle, textAlign: 'center' }}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredLogs.map((log) => (
+                    <tr
+                      key={log.id}
+                      style={{ transition: 'background 0.2s', cursor: 'pointer' }}
+                      onClick={() => setSelectedLog(log)}
+                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)'}
+                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                      <td style={tdStyle}>
+                        <div style={{ fontWeight: '800', fontSize: '14px', color: 'var(--color-primary)' }}>
+                          {log.id}
+                        </div>
+                        <div style={{
+                          fontSize: '12px',
+                          color: 'var(--text-light)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          marginTop: '4px',
+                        }}>
+                          <Calendar size={12} /> {log.date}
+                        </div>
+                      </td>
+                      <td style={{ ...tdStyle, fontWeight: '700' }}>{log.targetModule}</td>
+                      <td style={tdStyle}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <User size={14} color="var(--text-light)" /> {log.responsible}
+                        </div>
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: 'center' }}>
+                        {getStatusBadge(log.status)}
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: 'center' }}>
+                        <Button variant="outline-dark" size="sm">
+                          <Eye size={14} style={{ marginRight: '6px' }} /> Ver Detalle
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div style={{
+            padding: '16px 20px',
+            borderTop: '1px solid var(--light-gray)',
+            backgroundColor: 'var(--bg-color)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+            fontSize: '13px',
+            color: 'var(--text-light)',
+            fontWeight: '600',
+          }}>
+            <span>
+              Mostrando <strong style={{ color: 'var(--color-dark)' }}>{filteredLogs.length}</strong> de {logs.length} eventos
+            </span>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {searchQuery.trim() && <span>Búsqueda: "{searchQuery.trim()}"</span>}
+              {searchQuery.trim() && statusFilter !== 'all' && <span>·</span>}
+              {statusFilter !== 'all' && (
+                <span>Filtro: {FILTROS.find((f) => f.id === statusFilter)?.label}</span>
+              )}
+            </div>
+          </div>
+        </div>
+
       </div>
 
-      <Modal isOpen={!!selectedLog} onClose={() => setSelectedLog(null)} title={`Detalle de Bitácora: ${selectedLog?.id}`}>
+      <Modal
+        isOpen={!!selectedLog}
+        onClose={() => setSelectedLog(null)}
+        title={selectedLog ? `Detalle de Bitácora: ${selectedLog.id}` : ''}
+        maxWidth="850px"
+        style={{ maxWidth: '850px', width: '95%' }}
+      >
         {selectedLog && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', fontSize: '14px' }}>
-            
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', padding: '16px', backgroundColor: 'var(--bg-color)', borderRadius: '8px', border: '1px solid var(--light-gray)' }}>
-              <div>
-                <span style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)', textTransform: 'uppercase', marginBottom: '4px' }}>
-                  Terminal IP
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 'bold' }}>
-                  <MapPin size={16} color="var(--color-primary)" /> {selectedLog.terminalIp}
-                </span>
-              </div>
-              <div>
-                <span style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)', textTransform: 'uppercase', marginBottom: '4px' }}>
-                  Responsable
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 'bold' }}>
-                  <User size={16} color="var(--color-primary)" /> {selectedLog.responsible}
-                </span>
-              </div>
+
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+              {getStatusBadge(selectedLog.status)}
+              {tieneDato(selectedLog.securityLevel) && (
+                <Badge
+                  text={`Seguridad: ${selectedLog.securityLevel}`}
+                  color={SEVERIDAD_COLOR[selectedLog.securityLevel] || 'dark'}
+                />
+              )}
+              {tieneDato(selectedLog.tipo) && (
+                <Badge text={capitalizarTipo(selectedLog.tipo)} color="dark" />
+              )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-              <div style={{ padding: '12px', backgroundColor: 'var(--bg-color)', borderRadius: '8px', textAlign: 'center', border: '1px solid var(--light-gray)' }}>
-                <span style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)' }}>Duración</span>
-                <span style={{ fontWeight: 'bold', color: 'var(--color-dark)' }}>{selectedLog.duration}</span>
-              </div>
-              <div style={{ padding: '12px', backgroundColor: 'var(--bg-color)', borderRadius: '8px', textAlign: 'center', border: '1px solid var(--light-gray)' }}>
-                <span style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)' }}>Alcance</span>
-                <span style={{ fontWeight: 'bold', color: 'var(--color-dark)' }}>{selectedLog.affectedCount}</span>
-              </div>
-              <div style={{ padding: '12px', backgroundColor: 'var(--bg-color)', borderRadius: '8px', textAlign: 'center', border: '1px solid var(--light-gray)' }}>
-                <span style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)' }}>Seguridad</span>
-                <span style={{ fontWeight: 'bold', color: 'var(--color-danger)' }}>{selectedLog.securityLevel}</span>
-              </div>
-            </div>
-
-            <div style={{ padding: '16px', backgroundColor: 'rgba(45, 210, 246, 0.05)', border: '1px solid var(--color-info)', borderRadius: '8px' }}>
-              <h4 style={{ margin: '0 0 8px 0', fontSize: '13px', fontWeight: 'bold', color: 'var(--color-info)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <ShieldAlert size={16} /> Acción Ejecutada en {selectedLog.targetModule}
+            <div style={{
+              padding: '14px 16px',
+              backgroundColor: 'var(--bg-color)',
+              border: '1px solid var(--light-gray)',
+              borderRadius: '8px',
+            }}>
+              <h4 style={{
+                margin: '0 0 8px 0',
+                fontSize: '13px',
+                fontWeight: '800',
+                color: 'var(--color-dark)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                textTransform: 'uppercase',
+                letterSpacing: '0.4px',
+              }}>
+                <ShieldAlert size={16} /> {selectedLog.action || 'Evento registrado'}
               </h4>
-              <p style={{ margin: 0, color: 'var(--color-dark)', lineHeight: '1.5' }}>
-                {selectedLog.actionDetails}
-              </p>
+              <DetalleParrafo texto={selectedLog.actionDetails} />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '16px', borderTop: '1px solid var(--light-gray)', marginTop: '8px' }}>
-              <Button variant="primary" onClick={() => setSelectedLog(null)}>
-                Cerrar Bitácora
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '12px',
+            }}>
+              <div style={{ gridColumn: 'span 1' }}>
+                {tieneDato(selectedLog.targetModule) && (
+                  <InfoCard
+                    icon={<Layers size={14} color="var(--text-light)" />}
+                    label="Módulo afectado"
+                    value={selectedLog.targetModule}
+                  />
+                )}
+              </div>
+              
+              <div style={{ gridColumn: 'span 2' }}>
+                {tieneDato(selectedLog.responsible) && (
+                  <InfoCard
+                    icon={<User size={14} color="var(--text-light)" />}
+                    label="Responsable"
+                    value={selectedLog.responsible}
+                  />
+                )}
+              </div>
+
+              <div style={{ gridColumn: 'span 1' }}>
+                {tieneDato(selectedLog.date) && (
+                  <InfoCard
+                    icon={<Calendar size={14} color="var(--text-light)" />}
+                    label="Fecha del evento"
+                    value={selectedLog.date}
+                  />
+                )}
+              </div>
+
+              <div style={{ gridColumn: 'span 1' }}>
+                {tieneDato(selectedLog.affectedCount) && (
+                  <InfoCard
+                    icon={<Activity size={14} color="var(--text-light)" />}
+                    label="Alcance"
+                    value={selectedLog.affectedCount}
+                  />
+                )}
+              </div>
+
+              <div style={{ gridColumn: 'span 1' }}>
+                {tieneDato(selectedLog.securityLevel) && (
+                  <InfoCard
+                    icon={<Shield size={14} color="var(--text-light)" />}
+                    label="Nivel de seguridad"
+                    value={selectedLog.securityLevel}
+                  />
+                )}
+              </div>
+            </div>
+
+            <div style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              marginTop: '4px',
+            }}>
+              <Button variant="primary" size="sm" onClick={() => setSelectedLog(null)}>
+                Cerrar
               </Button>
             </div>
           </div>

@@ -4,7 +4,9 @@ from .models import Mision
 
 class MisionSerializer(serializers.ModelSerializer):
     piloto_nombre = serializers.SerializerMethodField()
+    piloto_email = serializers.SerializerMethodField()
     esta_calificada = serializers.SerializerMethodField()
+    precio = serializers.SerializerMethodField()
 
     class Meta:
         model = Mision
@@ -17,11 +19,25 @@ class MisionSerializer(serializers.ModelSerializer):
             return nombre if nombre else obj.piloto.usuario.email
         return None
 
+    def get_piloto_email(self, obj):
+        if obj.piloto and obj.piloto.usuario:
+            return obj.piloto.usuario.email
+        return None
+
     def get_esta_calificada(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
             return obj.resenias.filter(cliente=request.user).exists()
         return False
+
+    def get_precio(self, obj):
+        if obj.producto:
+            variante = obj.producto.variantes.first()
+            if variante:
+                return float(variante.precio)
+            if hasattr(obj.producto, 'precio_desde') and obj.producto.precio_desde:
+                return float(obj.producto.precio_desde)
+        return None
 
 
 class CambiarEstadoSerializer(serializers.Serializer):

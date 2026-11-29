@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { 
-  ArrowRight, ArrowLeft, CheckCircle2, MapPin, Calendar, 
-  Check, Star, User, DollarSign, RefreshCw
-} from 'lucide-react';
+import { ArrowRight, ArrowLeft, CheckCircle2, MapPin, Calendar, Check, Star, User, DollarSign, RefreshCw, Mail, Copy } from 'lucide-react';
 
 import { Button, Input, Select, Modal, Badge, Stepper, Alert, Loader, Tabs } from '../../components/ui';
+import { obtenerDirecciones } from '../../api/direccionService';
 
 const PESTANAS = [
   { key: 'todos', label: 'Todos' },
@@ -12,6 +10,8 @@ const PESTANAS = [
   { key: 'por_calificar', label: 'Por Calificar' },
   { key: 'calificados', label: 'Calificados' },
 ];
+
+const ESTADOS_EN_PROCESO = ['En revisión', 'Aceptada', 'En marcha'];
 
 export default function ClienteServicios() {
   const [loading, setLoading] = useState(true);
@@ -25,6 +25,16 @@ export default function ClienteServicios() {
   const [servicios, setServicios] = useState([]);
   const [catalogoServicios, setCatalogoServicios] = useState([]);
   const [activeTabIndex, setActiveTabIndex] = useState(0);
+
+  // --- Estados para las direcciones ---
+  const [direcciones, setDirecciones] = useState([]);
+  const [manualLocation, setManualLocation] = useState(false);
+
+  // --- Estado para el correo del cliente ---
+  const [clienteEmail, setClienteEmail] = useState('');
+
+  // --- Estado para copiar ---
+  const [copiedField, setCopiedField] = useState(null);
 
   const [formData, setFormData] = useState({
     productoId: "",
@@ -41,6 +51,42 @@ export default function ClienteServicios() {
   const [ratingError, setRatingError] = useState(null);
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+
+  // Cargar Direcciones y Correo del Cliente al montar
+  useEffect(() => {
+    let activo = true;
+    obtenerDirecciones()
+      .then((lista) => {
+        if (activo) setDirecciones(lista || []);
+      })
+      .catch((err) => {
+        console.error("Error al cargar direcciones:", err);
+      });
+
+    const fetchPerfil = async () => {
+      try {
+        const token = localStorage.getItem('access_token');
+        if (!token) return;
+        const resp = await fetch(`${API_URL}/auth/perfil/`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (activo && data.email) {
+            setClienteEmail(data.email);
+          }
+        }
+      } catch (err) {
+        console.error('Error al obtener perfil:', err);
+      }
+    };
+    fetchPerfil();
+
+    return () => { activo = false; };
+  }, [API_URL]);
 
   const fetchServicios = useCallback(async () => {
     try {
@@ -69,35 +115,37 @@ export default function ClienteServicios() {
         const misionesData = await misionesResp.json();
         const lista = Array.isArray(misionesData) ? misionesData : misionesData.results || [];
         
-        const mappedServicios = lista.map(m => {
-          let statusText = m.estado;
-          if (m.estado === 'COMPLETADA') statusText = 'Completado';
-          else if (m.estado === 'EN_CURSO') statusText = 'En marcha';
-          else if (m.estado === 'ACEPTADA') statusText = 'Aceptada';
-          else if (m.estado === 'PENDIENTE') statusText = 'En revisión';
-          else if (m.estado === 'CANCELADA') statusText = 'Cancelada';
+        const mappedServicios = lista
+          .filter(m => !['RECHAZADA', 'CANCELADA'].includes(m.estado))
+          .map(m => {
+            let statusText = m.estado;
+            if (m.estado === 'COMPLETADA') statusText = 'Completado';
+            else if (m.estado === 'EN_CURSO') statusText = 'En marcha';
+            else if (m.estado === 'ACEPTADA') statusText = 'Aceptada';
+            else if (m.estado === 'PENDIENTE') statusText = 'En revisión';
 
-          const productoCat = catList.find(p => p.id === m.producto);
-          let precioFormateado = 'Cotización pendiente';
-          
-          if (productoCat && productoCat.precio_desde) {
-            precioFormateado = `L ${Number(productoCat.precio_desde).toLocaleString('es-HN', { minimumFractionDigits: 2 })}`;
-          }
+            const productoCat = catList.find(p => p.id === m.producto);
+            let precioFormateado = 'Cotización pendiente';
+            
+            if (productoCat && productoCat.precio_desde) {
+              precioFormateado = `L ${Number(productoCat.precio_desde).toLocaleString('es-HN', { minimumFractionDigits: 2 })}`;
+            }
 
-          return {
-            id: m.id,
-            productId: m.producto,
-            title: m.categoria || 'Servicio',
-            type: 'Servicio',
-            location: m.ubicacion || 'Sin ubicación',
-            status: statusText,
-            date: new Date(`${m.fecha_programada}T00:00:00`).toLocaleDateString(),
-            notes: m.descripcion || 'Sin notas adicionales.',
-            pilotoNombre: m.piloto_nombre,
-            isRated: m.esta_calificada,
-            price: precioFormateado
-          };
-        });
+            return {
+              id: m.id,
+              productId: m.producto,
+              title: m.categoria || 'Servicio',
+              type: 'Servicio',
+              location: m.ubicacion || 'Sin ubicación',
+              status: statusText,
+              date: new Date(`${m.fecha_programada}T00:00:00`).toLocaleDateString(),
+              notes: m.descripcion || 'Sin notas adicionales.',
+              pilotoNombre: m.piloto_nombre,
+              pilotoEmail: m.piloto_email || '',
+              isRated: m.esta_calificada,
+              price: precioFormateado
+            };
+          });
         
         setServicios(mappedServicios);
       } else {
@@ -110,13 +158,37 @@ export default function ClienteServicios() {
     }
   }, [API_URL]);
 
-  // Corrección del error de ESLint:
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchServicios();
     }, 0);
     return () => clearTimeout(timer);
   }, [fetchServicios]);
+
+  const handleCopy = async (field, value) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch (error) {
+      console.error(error);
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = value;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        setCopiedField(field);
+        setTimeout(() => setCopiedField(null), 2000);
+      } catch (fallbackError) {
+        console.error(fallbackError);
+      }
+    }
+  };
 
   const getStatusBadge = (status) => {
     if (status === "Completado") return <Badge text={status} color="success" />;
@@ -141,7 +213,8 @@ export default function ClienteServicios() {
         fecha_programada: formData.date,
         dron_asignado: "Por asignar",
         descripcion: `Servicio: ${productoSeleccionado?.nombre}\nHora aproximada: ${formData.time}`,
-        estado: "PENDIENTE"
+        estado: "PENDIENTE",
+        cliente_email: clienteEmail
       };
 
       const response = await fetch(`${API_URL}/pilotos/misiones/`, {
@@ -240,32 +313,49 @@ export default function ClienteServicios() {
   };
 
   const tabCounts = useMemo(() => {
+    const enProcesoCount = servicios.filter(srv => ESTADOS_EN_PROCESO.includes(srv.status)).length;
+    const porCalificarCount = servicios.filter(srv => srv.status === 'Completado' && !srv.isRated).length;
+    const calificadosCount = servicios.filter(srv => srv.status === 'Completado' && srv.isRated).length;
+
     return {
       todos: servicios.length,
-      en_proceso: servicios.filter(srv => ['En revisión', 'Aceptada', 'En marcha'].includes(srv.status)).length,
-      por_calificar: servicios.filter(srv => srv.status === 'Completado' && !srv.isRated).length,
-      calificados: servicios.filter(srv => srv.status === 'Completado' && srv.isRated).length,
+      en_proceso: enProcesoCount,
+      por_calificar: porCalificarCount,
+      calificados: calificadosCount,
     };
   }, [servicios]);
 
   const serviciosFiltrados = useMemo(() => {
-    const tabKey = PESTANAS[activeTabIndex].key;
-    if (tabKey === 'en_proceso') {
-      return servicios.filter(srv => ['En revisión', 'Aceptada', 'En marcha'].includes(srv.status));
+    if (activeTabIndex === 1) { // En Proceso
+      return servicios.filter(srv => ESTADOS_EN_PROCESO.includes(srv.status));
     }
-    if (tabKey === 'por_calificar') {
+    if (activeTabIndex === 2) { // Por Calificar
       return servicios.filter(srv => srv.status === 'Completado' && !srv.isRated);
     }
-    if (tabKey === 'calificados') {
+    if (activeTabIndex === 3) { // Calificados
       return servicios.filter(srv => srv.status === 'Completado' && srv.isRated);
     }
-    return servicios; 
+    return servicios; // Todos
   }, [servicios, activeTabIndex]);
 
   const tabsLabels = PESTANAS.map(p => {
     const count = tabCounts[p.key];
     return count > 0 ? `${p.label} (${count})` : p.label;
   });
+
+  const copyButtonStyle = {
+    background: 'none',
+    border: 'none',
+    cursor: 'pointer',
+    color: 'var(--text-light)',
+    padding: '4px',
+    borderRadius: '6px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transition: 'background 0.2s, color 0.2s',
+    flexShrink: 0
+  };
 
   if (loading && servicios.length === 0) {
     return (
@@ -285,7 +375,6 @@ export default function ClienteServicios() {
       
       <div style={{ flex: 1, padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         
-        {/* Cabecera Compacta */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
           <div>
             <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>Mis Servicios</h1>
@@ -303,7 +392,6 @@ export default function ClienteServicios() {
 
         <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
           
-          {/* Columna Izquierda: Lista y Tabs */}
           <div style={{ flex: 1, minWidth: '300px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             
             <div style={{ backgroundColor: 'var(--white)', padding: '8px 16px', borderRadius: '10px', border: '1px solid var(--light-gray)' }}>
@@ -346,6 +434,35 @@ export default function ClienteServicios() {
                         </div>
                       )}
 
+                      {srv.pilotoEmail && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-light)' }}>
+                          <Mail size={16} color="var(--color-primary)" style={{ flexShrink: 0 }} />
+                          <span
+                            style={{
+                              color: 'var(--color-dark)',
+                              flex: 1,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              fontSize: '12px'
+                            }}
+                            title={srv.pilotoEmail}
+                          >
+                            {srv.pilotoEmail}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(`piloto-${srv.id}`, srv.pilotoEmail)}
+                            style={copyButtonStyle}
+                            title={copiedField === `piloto-${srv.id}` ? 'Copiado' : 'Copiar correo del piloto'}
+                          >
+                            {copiedField === `piloto-${srv.id}`
+                              ? <Check size={14} color="var(--color-success)" />
+                              : <Copy size={14} />}
+                          </button>
+                        </div>
+                      )}
+
                       <p style={{ margin: 0, fontSize: '12px', color: 'var(--color-dark)', backgroundColor: 'var(--bg-color)', padding: '10px', borderRadius: '6px', border: '1px solid var(--light-gray)', whiteSpace: 'pre-line' }}>
                         {srv.notes}
                       </p>
@@ -373,7 +490,6 @@ export default function ClienteServicios() {
             </div>
           </div>
 
-          {/* Columna Derecha: Formulario Compacto */}
           <div style={{ width: '340px', flexShrink: 0, backgroundColor: 'var(--white)', border: '1px solid var(--light-gray)', borderRadius: '10px', overflow: 'hidden', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
             <div style={{ padding: '16px', borderBottom: '1px solid var(--light-gray)', backgroundColor: 'var(--bg-color)' }}>
               <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 'bold', color: 'var(--color-dark)' }}>Solicitar Servicio</h2>
@@ -392,7 +508,7 @@ export default function ClienteServicios() {
                   <CheckCircle2 size={40} color="var(--color-success)" style={{ margin: '0 auto 12px' }} />
                   <h3 style={{ margin: '0 0 8px 0', fontSize: '15px', color: 'var(--color-dark)' }}>Solicitud Enviada</h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-light)', marginBottom: '16px' }}>El servicio para <strong>{formData.location}</strong> ha sido enviado.</p>
-                  <Button variant="outline-dark" size="sm" onClick={() => { setStep(1); setRequestSuccess(false); setFormData({ productoId: "", location: "", date: "", time: "" }); }}>Nueva solicitud</Button>
+                  <Button variant="outline-dark" size="sm" onClick={() => { setStep(1); setRequestSuccess(false); setFormData({ productoId: "", location: "", date: "", time: "" }); setManualLocation(false); }}>Nueva solicitud</Button>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
@@ -416,10 +532,49 @@ export default function ClienteServicios() {
                           </div>
                         )}
                       </div>
+
                       <div>
                         <label style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '4px' }}>Ubicación</label>
-                        <Input value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} placeholder="Ej. Finca El Aguán" />
+                        {direcciones.length > 0 && !manualLocation ? (
+                          <Select
+                            options={[
+                              { value: "", label: "Seleccione una dirección..." },
+                              ...direcciones.map(d => ({
+                                value: `${d.linea_direccion1}, ${d.ubicacion_texto}`,
+                                label: `${d.linea_direccion1} (${d.ubicacion_texto})`
+                              })),
+                              { value: "manual", label: "Otra dirección manual..." }
+                            ]}
+                            value={formData.location}
+                            onChange={e => {
+                              if (e.target.value === "manual") {
+                                setManualLocation(true);
+                                setFormData({ ...formData, location: "" });
+                              } else {
+                                setFormData({ ...formData, location: e.target.value });
+                              }
+                            }}
+                          />
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <Input 
+                              value={formData.location} 
+                              onChange={e => setFormData({ ...formData, location: e.target.value })} 
+                              placeholder="Ej. Finca El Aguán" 
+                            />
+                            {direcciones.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => { setManualLocation(false); setFormData({ ...formData, location: '' }); }}
+                                style={{ alignSelf: 'flex-start', background: 'none', border: 'none', color: 'var(--color-primary)', fontSize: '11px', cursor: 'pointer', marginTop: '6px', padding: 0, textDecoration: 'underline' }}
+                              >
+                                Volver a mis direcciones guardadas
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
+
                       <Button variant="primary" onClick={() => setStep(2)} disabled={!formData.productoId || !formData.location} style={{ marginTop: 'auto', display: 'flex', justifyContent: 'center', gap: '6px', padding: '10px' }}>
                         Siguiente <ArrowRight size={16} />
                       </Button>
@@ -455,7 +610,8 @@ export default function ClienteServicios() {
                         <p style={{ margin: '0 0 4px 0', fontSize: '12px' }}><strong>Precio:</strong> {formattedPrice}</p>
                         <p style={{ margin: '0 0 4px 0', fontSize: '12px' }}><strong>Fecha:</strong> {formData.date}</p>
                         <p style={{ margin: '0 0 4px 0', fontSize: '12px' }}><strong>Hora:</strong> {formData.time}</p>
-                        <p style={{ margin: 0, fontSize: '12px' }}><strong>Lugar:</strong> {formData.location}</p>
+                        <p style={{ margin: '0 0 4px 0', fontSize: '12px' }}><strong>Lugar:</strong> {formData.location}</p>
+                        <p style={{ margin: 0, fontSize: '12px' }}><strong>Contacto:</strong> {clienteEmail || 'Cargando...'}</p>
                       </div>
                       <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
                         <Button variant="outline-dark" onClick={() => setStep(2)} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '6px', padding: '10px' }}>
@@ -474,7 +630,6 @@ export default function ClienteServicios() {
         </div>
       </div>
 
-      {/* Modal Calificar */}
       <Modal isOpen={isRatingModalOpen} onClose={() => setIsRatingModalOpen(false)} title="Calificar Servicio">
         <form onSubmit={handleSubmitRating} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           

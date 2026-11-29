@@ -1,6 +1,5 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
-from .views import ClientesActivosView
 
 from .views import (
     LoginView,
@@ -12,6 +11,9 @@ from .views import (
     PasswordResetRequestView,
     PasswordResetConfirmView,
     SolicitudPilotoView,
+    ClientesActivosView,
+    HistorialClienteView,
+    HistorialClienteExportarPDFView,
 )
 
 from .activacion_views import ConfirmarActivacionView
@@ -51,4 +53,7 @@ urlpatterns = [
     path('password-reset/confirm/', PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('clientes/activos/', ClientesActivosView.as_view(), name='clientes-activos'),
     path('solicitar-piloto/', SolicitudPilotoView.as_view(), name='solicitar-piloto'),
+
+    path('historial-servicios/', HistorialClienteView.as_view(), name='historial-cliente'),
+    path('historial-servicios/exportar-pdf/', HistorialClienteExportarPDFView.as_view(), name='historial-cliente-pdf'),
 ]
