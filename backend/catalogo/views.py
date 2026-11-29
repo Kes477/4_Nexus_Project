@@ -43,8 +43,10 @@ class ProductoViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         hay_stock = Inventario.objects.filter(
-            variante__producto=OuterRef('pk'),
-            cantidad_disponible__gt=0,
+            variante__producto = OuterRef('pk'),
+            cantidad_disponible__gt = 0,
+            almacen__activo = True,
+            almacen__es_flota_alquiler = False,
         )
         qs = (
             Producto.objects.filter(activo=True)

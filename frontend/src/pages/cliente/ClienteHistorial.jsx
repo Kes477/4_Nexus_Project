@@ -45,8 +45,8 @@ export default function ClienteHistorial() {
         const res = await fetch(`${API_URL}/auth/historial-servicios/`, {
           headers: {
             'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
+            'Content-Type': 'application/json',
+          },
         });
 
         if (!res.ok) {
@@ -95,14 +95,16 @@ export default function ClienteHistorial() {
     const base = historial.filter((h) => {
       if (!term) return true;
       const haystack = [h.codigo, h.ubicacion, h.piloto, h.servicio, h.dron]
-        .filter(Boolean).join(' ').toLowerCase();
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
       return haystack.includes(term);
     });
     const result = {};
     for (const f of FILTROS) {
       const estados = FILTRO_A_ESTADOS[f.id];
       result[f.id] = estados
-        ? base.filter(h => estados.includes(h.estado)).length
+        ? base.filter((h) => estados.includes(h.estado)).length
         : base.length;
     }
     return result;
@@ -128,7 +130,9 @@ export default function ClienteHistorial() {
       const texto = String(fecha);
       const iso = texto.length === 10 ? `${texto}T00:00:00` : texto;
       return new Date(iso).toLocaleDateString('es-HN', {
-        year: 'numeric', month: 'short', day: '2-digit'
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
       });
     } catch {
       return fecha;
@@ -214,7 +218,7 @@ export default function ClienteHistorial() {
     verticalAlign: 'middle',
   };
 
-  const tabIndex = FILTROS.findIndex(f => f.id === filtroActivo);
+  const tabIndex = FILTROS.findIndex((f) => f.id === filtroActivo);
 
   return (
     <div style={{
@@ -281,19 +285,27 @@ export default function ClienteHistorial() {
                   backgroundColor: 'var(--bg-color)',
                   outline: 'none',
                   boxSizing: 'border-box',
-                  transition: 'border 0.2s'
+                  transition: 'border 0.2s',
                 }}
-                onFocus={(e) => e.target.style.borderColor = 'var(--color-primary)'}
-                onBlur={(e) => e.target.style.borderColor = 'var(--light-gray)'}
+                onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
+                onBlur={(e) => (e.target.style.borderColor = 'var(--light-gray)')}
               />
               {busqueda && (
                 <button
                   type="button"
                   onClick={limpiarBusqueda}
                   style={{
-                    position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                    background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-light)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    position: 'absolute',
+                    right: '12px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: 'var(--text-light)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <X size={18} />
@@ -365,8 +377,8 @@ export default function ClienteHistorial() {
                       <tr
                         key={h.id}
                         style={{ transition: 'background 0.2s' }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                       >
                         <td style={tdStyle}>
                           <div style={{ fontWeight: '800', fontSize: '14px', color: 'var(--color-primary)' }}>{h.codigo}</div>
@@ -418,7 +430,7 @@ export default function ClienteHistorial() {
             gap: '10px',
             fontSize: '13px',
             color: 'var(--text-light)',
-            fontWeight: '600'
+            fontWeight: '600',
           }}>
             <span>
               Mostrando <strong style={{ color: 'var(--color-dark)' }}>{historialFiltrado.length}</strong> de {historial.length} servicios

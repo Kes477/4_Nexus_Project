@@ -9,6 +9,11 @@ class Almacen(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
     direccion = models.CharField(max_length=255)
     activo = models.BooleanField(default=True)
+    es_flota_alquiler = models.BooleanField(
+        'flota de alquiler',
+        default=False,
+        help_text='Sus drones se alquilan y nunca se venden.',
+    )
 
     class Meta:
         verbose_name = 'almacén'
@@ -31,6 +36,16 @@ class Inventario(models.Model):
     ubicacion_pasillo = models.CharField(max_length=50, blank=True)
 
     class Meta:
+        permissions = [
+            (
+                'registrar_entrada',
+                'Registrar entradas de inventario'
+            ),
+            (
+                'ajustar_inventario',
+                'Ajustar cantidades de inventario'
+            ),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=['almacen','variante'],

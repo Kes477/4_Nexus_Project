@@ -148,7 +148,16 @@ const Navbar = () => {
     ? {
         ...menuOriginal,
         opciones: menuOriginal.opciones.filter(opcion => {
-          const permiso = PERMISOS_MENU_ADMIN[opcion.ruta];
+          if (opcion.ruta === 'inventario') {
+                    return tieneAlgunPermiso([
+                        'inventario.view_almacen',
+                        'inventario.view_inventario',
+                        'inventario.view_movimientoinventario',
+                        'inventario.view_estadodron'
+                    ]);
+                }
+
+                const permiso = PERMISOS_MENU_ADMIN[opcion.ruta];
           if (permiso) {
             return tienePermiso(permiso);
           }

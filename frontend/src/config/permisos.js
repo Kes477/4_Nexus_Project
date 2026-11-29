@@ -1,4 +1,15 @@
-﻿export const PERMISOS = Object.freeze({
+export const PERMISOS = Object.freeze({
+    CONSULTAR_ALMACENES: "inventario.view_almacen",
+    REGISTRAR_ALMACENES: "inventario.add_almacen",
+    EDITAR_ALMACENES: "inventario.change_almacen",
+    CONSULTAR_EXISTENCIAS: "inventario.view_inventario",
+    REGISTRAR_EXISTENCIAS: "inventario.add_inventario",
+    REGISTRAR_ENTRADAS: "inventario.registrar_entrada",
+    AJUSTAR_INVENTARIO: "inventario.ajustar_inventario",
+    CONSULTAR_MOVIMIENTOS: "inventario.view_movimientoinventario",
+    CONSULTAR_DRONES: "inventario.view_estadodron",
+    CAMBIAR_ESTADO_DRONES: "inventario.change_estadodron",
+
 
     CONSULTAR_USUARIOS: "usuarios.view_usuario",
     REGISTRAR_USUARIOS: "usuarios.add_usuario",
@@ -21,6 +32,11 @@
 });
 
 export const PERMISOS_PANEL_GESTION = Object.freeze([
+    PERMISOS.CONSULTAR_ALMACENES,
+    PERMISOS.CONSULTAR_EXISTENCIAS,
+    PERMISOS.CONSULTAR_MOVIMIENTOS,
+    PERMISOS.CONSULTAR_DRONES,
+
     PERMISOS.CONSULTAR_USUARIOS,
     PERMISOS.CONSULTAR_ROLES,
     PERMISOS.CONSULTAR_REPARACIONES,
@@ -40,6 +56,17 @@ export const PERMISOS_MENU_ADMIN = Object.freeze({
 // Etiquetas visibles de los permisos
 
 export const ETIQUETAS_PERMISOS = Object.freeze({
+    "inventario.view_almacen": "Consultar almacenes",
+    "inventario.add_almacen": "Registrar almacenes",
+    "inventario.change_almacen": "Editar almacenes",
+    "inventario.view_inventario": "Consultar existencias",
+    "inventario.add_inventario": "Registrar existencias",
+    "inventario.registrar_entrada": "Registrar entradas de inventario",
+    "inventario.ajustar_inventario": "Ajustar inventario",
+    "inventario.view_movimientoinventario": "Consultar movimientos de inventario",
+    "inventario.view_estadodron": "Consultar drones",
+    "inventario.change_estadodron": "Cambiar estado de drones",
+
 
     [PERMISOS.CONSULTAR_USUARIOS]:
         "Consultar usuarios",
@@ -95,3 +122,11 @@ export function obtenerEtiquetaPermiso(permiso) {
         || 'Permiso sin traducci\u00f3n';
 
 }
+
+
+export const PERMISOS_CONSULTA_INVENTARIO = Object.freeze([
+    PERMISOS.CONSULTAR_ALMACENES,
+    PERMISOS.CONSULTAR_EXISTENCIAS,
+    PERMISOS.CONSULTAR_MOVIMIENTOS,
+    PERMISOS.CONSULTAR_DRONES
+]);
