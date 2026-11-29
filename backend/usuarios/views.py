@@ -26,6 +26,7 @@ from .serializers import (
     CambiarPasswordSerializer,
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
+    SolicitudPilotoSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class LoginView(TokenObtainPairView):
 class PerfilView(generics.RetrieveUpdateAPIView):
     serializer_class = UsuarioSerializer
     permission_classes = [permissions.IsAuthenticated]
-    parser_classes = [MultiPartParser, FormParser, JSONParser] # Habilitado para recibir imágenes
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
     http_method_names = ['get', 'patch', 'head', 'options']
 
     def get_object(self):
@@ -200,7 +201,11 @@ class ClientesActivosView(APIView):
         ).count()
 
         return Response({'total': total})
-        return Response(
-            {'detail': 'Contraseña actualizada correctamente. Ya puedes iniciar sesión.'},
-            status=status.HTTP_200_OK,
-        )
+
+
+class SolicitudPilotoView(generics.CreateAPIView):
+    serializer_class = SolicitudPilotoSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def perform_create(self, serializer):
+        serializer.save(usuario=self.request.user)

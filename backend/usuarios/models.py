@@ -233,3 +233,18 @@ class PasswordResetCode(models.Model):
 
     def __str__(self):
         return f"Reset {self.code} for {self.usuario.email}"
+
+
+class SolicitudPiloto(models.Model):
+    usuario = models.ForeignKey(
+        Usuario,
+        on_delete=models.CASCADE,
+        related_name='solicitudes_piloto'
+    )
+    numero_licencia_aeronautica = models.CharField(max_length=50)
+    tipo_certificacion = models.CharField(max_length=100, blank=True)
+    fecha_solicitud = models.DateTimeField(auto_now_add=True)
+    revisada = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"Solicitud de {self.usuario.email} - {self.numero_licencia_aeronautica}"

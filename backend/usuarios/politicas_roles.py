@@ -1,7 +1,22 @@
-﻿from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Permission
 
 
 PERMISOS_DELEGABLES = frozenset({
+
+    "inventario.view_almacen",
+    "inventario.add_almacen",
+    "inventario.change_almacen",
+
+    "inventario.view_inventario",
+    "inventario.add_inventario",
+    "inventario.registrar_entrada",
+    "inventario.ajustar_inventario",
+
+    "inventario.view_movimientoinventario",
+
+    "inventario.view_estadodron",
+    "inventario.change_estadodron",
+
 
     "reparaciones.view_ordenservicio",
     "reparaciones.add_ordenservicio",

@@ -11,6 +11,7 @@ import Login from './pages/Login';
 import SeleccionarPanel from './pages/SeleccionarPanel';
 import Catalog from './pages/Catalog';
 import Suscription from './pages/Suscription';
+import Services from './pages/Services';
 import FormularioContacto from './pages/FormularioContacto';
 import NotFound from './pages/NotFound';
 
@@ -39,6 +40,7 @@ import HistorialReparaciones from './pages/cliente/HistorialReparaciones';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminUsuarios from './pages/admin/AdminUsuarios';
 import AdminRoles from './pages/admin/AdminRoles';
+import AdminInventario from './pages/admin/AdminInventario';
 import AdminPrecios from './pages/admin/AdminPrecios';
 import AdminOperaciones from './pages/admin/AdminOperaciones';
 import AdminReparaciones from './pages/admin/AdminReparaciones';
@@ -59,6 +61,7 @@ import PilotoSoporte from './pages/piloto/PilotoSoporte';
 import PilotoPerfil from './pages/piloto/PilotoPerfil';
 
 // PÁGINAS DEL TÉCNICO
+import TecnicoDashboard from './pages/tecnico/TecnicoDashboard';
 import TecnicoOrdenes from './pages/tecnico/TecnicoOrdenes';
 import TecnicoPerfil from './pages/tecnico/TecnicoPerfil';
 import TecnicoSoporte from './pages/tecnico/TecnicoSoporte';
@@ -75,6 +78,7 @@ function App() {
       <Route path="/activar-cuenta" element={<ActivarCuenta />} />
       <Route path="/catalog" element={<Catalog />} />
       <Route path="/suscription" element={<Suscription />} />
+      <Route path="/services" element={<Services />} />
       <Route path="/formulario-contacto" element={<FormularioContacto />} />
 
       {/* SELECCIÓN DE PANEL (PROTEGIDA) */}
@@ -122,6 +126,21 @@ function App() {
             element={
               <RutaProtegida rol="admin">
                 <AdminDashboard />
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="inventario"
+            element={
+              <RutaProtegida
+                permisos={[
+                    'inventario.view_almacen',
+                    'inventario.view_inventario',
+                    'inventario.view_movimientoinventario',
+                    'inventario.view_estadodron'
+                ]}
+              >
+                <AdminInventario />
               </RutaProtegida>
             }
           />
@@ -225,6 +244,7 @@ function App() {
       {/* RUTAS PRIVADAS DEL TÉCNICO */}
       <Route element={<RutaProtegida rol="tecnico" />}>
         <Route path="/tecnico" element={<TecnicoLayout />}>
+        <Route index element={<TecnicoDashboard />} />
           <Route index element={<TecnicoOrdenes />} />
           <Route path="ordenes" element={<TecnicoOrdenes />} />
           <Route path="soporte" element={<TecnicoSoporte />} />

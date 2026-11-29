@@ -36,6 +36,16 @@ class Inventario(models.Model):
     ubicacion_pasillo = models.CharField(max_length=50, blank=True)
 
     class Meta:
+        permissions = [
+            (
+                'registrar_entrada',
+                'Registrar entradas de inventario'
+            ),
+            (
+                'ajustar_inventario',
+                'Ajustar cantidades de inventario'
+            ),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=['almacen','variante'],

@@ -1,21 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   ArrowRight, ArrowLeft, CheckCircle2, MapPin, Calendar, 
   Check, Star, User, DollarSign, RefreshCw
 } from 'lucide-react';
 
-import { 
-  Button, 
-  Input, 
-  Select, 
-  Modal, 
-  Badge, 
-  Stepper, 
-  SectionHeading,
-  Alert,
-  Loader,
-  Tabs
-} from '../../components/ui';
+import { Button, Input, Select, Modal, Badge, Stepper, Alert, Loader, Tabs } from '../../components/ui';
 
 const PESTANAS = [
   { key: 'todos', label: 'Todos' },
@@ -53,7 +42,7 @@ export default function ClienteServicios() {
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
-  const fetchServicios = async () => {
+  const fetchServicios = useCallback(async () => {
     try {
       setLoading(true);
       setErrorMsg(null);
@@ -114,16 +103,20 @@ export default function ClienteServicios() {
       } else {
         setErrorMsg('No se pudieron cargar los servicios. Verifica tu sesión.');
       }
-    } catch (err) {
+    } catch {
       setErrorMsg('Error al cargar los datos. Verifica tu conexión.');
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchServicios();
   }, [API_URL]);
+
+  // Corrección del error de ESLint:
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchServicios();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchServicios]);
 
   const getStatusBadge = (status) => {
     if (status === "Completado") return <Badge text={status} color="success" />;
@@ -288,18 +281,20 @@ export default function ClienteServicios() {
     : 'Precio no disponible';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: '100vh', backgroundColor: 'var(--bg-color)', fontFamily: "'Roboto', sans-serif", overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: '100vh', backgroundColor: 'var(--bg-color)', fontFamily: "'Roboto', sans-serif" }}>
       
-      <div style={{ flex: 1, padding: '32px', display: 'flex', flexDirection: 'column', gap: '24px', overflowY: 'auto' }}>
+      <div style={{ flex: 1, padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         
-        <div style={{ backgroundColor: 'var(--white)', padding: '24px', borderRadius: '8px', border: '1px solid var(--light-gray)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-          <SectionHeading 
-            eyebrow="Panel de Control" 
-            title="Mis Servicios" 
-            description="Gestiona tus solicitudes, monitorea las fichas técnicas y el estado de cada servicio." 
-          />
-          <Button variant="outline-dark" onClick={fetchServicios} disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Refrescar
+        {/* Cabecera Compacta */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>Mis Servicios</h1>
+            <p style={{ color: 'var(--text-light)', fontSize: '13px', marginTop: '4px' }}>
+              Gestiona tus solicitudes y el estado de cada servicio.
+            </p>
+          </div>
+          <Button variant="outline-dark" size="sm" onClick={fetchServicios} disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refrescar
           </Button>
         </div>
 
@@ -308,9 +303,10 @@ export default function ClienteServicios() {
 
         <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
           
-          <div style={{ flex: 1, minWidth: '300px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {/* Columna Izquierda: Lista y Tabs */}
+          <div style={{ flex: 1, minWidth: '300px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             
-            <div style={{ backgroundColor: 'var(--white)', padding: '10px 20px', borderRadius: '8px', border: '1px solid var(--light-gray)' }}>
+            <div style={{ backgroundColor: 'var(--white)', padding: '8px 16px', borderRadius: '10px', border: '1px solid var(--light-gray)' }}>
               <Tabs
                 tabs={tabsLabels}
                 activeTab={activeTabIndex}
@@ -318,26 +314,26 @@ export default function ClienteServicios() {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
               {serviciosFiltrados.length === 0 ? (
-                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', backgroundColor: 'var(--white)', borderRadius: '8px', border: '1px dashed var(--light-gray)' }}>
-                  <p style={{ color: 'var(--text-light)' }}>No hay servicios en esta categoría.</p>
+                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', backgroundColor: 'var(--white)', borderRadius: '10px', border: '1px dashed var(--light-gray)' }}>
+                  <p style={{ color: 'var(--text-light)', fontSize: '14px' }}>No hay servicios en esta categoría.</p>
                 </div>
               ) : (
                 serviciosFiltrados.map(srv => (
-                  <div key={srv.id} style={{ backgroundColor: 'var(--white)', border: '1px solid var(--light-gray)', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                  <div key={srv.id} style={{ backgroundColor: 'var(--white)', border: '1px solid var(--light-gray)', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
                     
-                    <div style={{ height: '80px', backgroundColor: 'var(--color-dark)', position: 'relative', padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                      <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase' }}>{srv.type}</span>
-                      <h3 style={{ margin: '4px 0 0 0', fontSize: '16px', color: 'var(--white)', fontWeight: 'bold' }}>{srv.title}</h3>
-                      <div style={{ position: 'absolute', top: '12px', right: '12px' }}>{getStatusBadge(srv.status)}</div>
+                    <div style={{ height: '70px', backgroundColor: 'var(--color-dark)', position: 'relative', padding: '12px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+                      <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{srv.type}</span>
+                      <h3 style={{ margin: '2px 0 0 0', fontSize: '15px', color: 'var(--white)', fontWeight: 'bold' }}>{srv.title}</h3>
+                      <div style={{ position: 'absolute', top: '10px', right: '10px' }}>{getStatusBadge(srv.status)}</div>
                     </div>
 
-                    <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
+                    <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
                       
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-light)' }}>
                         <DollarSign size={16} color="var(--color-primary)" /> 
-                        <span>Precio estimado: <strong style={{ color: 'var(--color-dark)' }}>{srv.price}</strong></span>
+                        <span>Precio: <strong style={{ color: 'var(--color-dark)' }}>{srv.price}</strong></span>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-light)' }}>
@@ -350,21 +346,21 @@ export default function ClienteServicios() {
                         </div>
                       )}
 
-                      <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-dark)', backgroundColor: 'var(--bg-color)', padding: '12px', borderRadius: '4px', border: '1px solid var(--light-gray)', whiteSpace: 'pre-line' }}>
+                      <p style={{ margin: 0, fontSize: '12px', color: 'var(--color-dark)', backgroundColor: 'var(--bg-color)', padding: '10px', borderRadius: '6px', border: '1px solid var(--light-gray)', whiteSpace: 'pre-line' }}>
                         {srv.notes}
                       </p>
                       
-                      <div style={{ marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid var(--light-gray)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid var(--light-gray)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div>
-                          <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-light)', textTransform: 'uppercase' }}>Fecha</span>
-                          <span style={{ fontSize: '13px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}><Calendar size={14} /> {srv.date}</span>
+                          <span style={{ display: 'block', fontSize: '10px', color: 'var(--text-light)', textTransform: 'uppercase' }}>Fecha</span>
+                          <span style={{ fontSize: '12px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}><Calendar size={12} /> {srv.date}</span>
                         </div>
                         
                         {srv.status === 'Completado' && (
                           srv.isRated ? (
                             <Badge text="Calificado" color="success" />
                           ) : (
-                            <Button variant="primary" size="sm" onClick={() => openRatingModal(srv)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <Button variant="primary" size="sm" onClick={() => openRatingModal(srv)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', fontSize: '12px' }}>
                               <Star size={14} /> Calificar
                             </Button>
                           )
@@ -377,11 +373,12 @@ export default function ClienteServicios() {
             </div>
           </div>
 
-          <div style={{ width: '360px', flexShrink: 0, backgroundColor: 'var(--white)', border: '1px solid var(--light-gray)', borderRadius: '8px', overflow: 'hidden' }}>
-            <div style={{ padding: '20px', borderBottom: '1px solid var(--light-gray)', backgroundColor: 'var(--bg-color)' }}>
-              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 'bold', color: 'var(--color-dark)' }}>Solicitar Servicio</h2>
+          {/* Columna Derecha: Formulario Compacto */}
+          <div style={{ width: '340px', flexShrink: 0, backgroundColor: 'var(--white)', border: '1px solid var(--light-gray)', borderRadius: '10px', overflow: 'hidden', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+            <div style={{ padding: '16px', borderBottom: '1px solid var(--light-gray)', backgroundColor: 'var(--bg-color)' }}>
+              <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 'bold', color: 'var(--color-dark)' }}>Solicitar Servicio</h2>
               
-              <div style={{ marginTop: '16px' }}>
+              <div style={{ marginTop: '12px' }}>
                 <Stepper 
                   steps={['Detalles', 'Fecha y Hora', 'Revisión']} 
                   currentStep={step - 1} 
@@ -389,21 +386,21 @@ export default function ClienteServicios() {
               </div>
             </div>
 
-            <div style={{ padding: '20px', minHeight: '300px', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ padding: '16px', minHeight: '280px', display: 'flex', flexDirection: 'column' }}>
               {requestSuccess ? (
                 <div style={{ textAlign: 'center', margin: 'auto' }}>
-                  <CheckCircle2 size={48} color="var(--color-success)" style={{ margin: '0 auto 16px' }} />
-                  <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: 'var(--color-dark)' }}>Solicitud Enviada</h3>
-                  <p style={{ fontSize: '13px', color: 'var(--text-light)', marginBottom: '16px' }}>El servicio para <strong>{formData.location}</strong> ha sido enviado al administrador.</p>
-                  <Button variant="outline-dark" onClick={() => { setStep(1); setRequestSuccess(false); setFormData({ productoId: "", location: "", date: "", time: "" }); }}>Nueva solicitud</Button>
+                  <CheckCircle2 size={40} color="var(--color-success)" style={{ margin: '0 auto 12px' }} />
+                  <h3 style={{ margin: '0 0 8px 0', fontSize: '15px', color: 'var(--color-dark)' }}>Solicitud Enviada</h3>
+                  <p style={{ fontSize: '13px', color: 'var(--text-light)', marginBottom: '16px' }}>El servicio para <strong>{formData.location}</strong> ha sido enviado.</p>
+                  <Button variant="outline-dark" size="sm" onClick={() => { setStep(1); setRequestSuccess(false); setFormData({ productoId: "", location: "", date: "", time: "" }); }}>Nueva solicitud</Button>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
                   
                   {step === 1 && (
                     <>
                       <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '6px' }}>Servicio a solicitar</label>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '4px' }}>Servicio a solicitar</label>
                         <Select 
                           options={[
                             { value: "", label: "Seleccione un servicio..." },
@@ -413,17 +410,17 @@ export default function ClienteServicios() {
                           onChange={e => setFormData({ ...formData, productoId: e.target.value })} 
                         />
                         {formData.productoId && (
-                          <div style={{ marginTop: '10px', padding: '10px', backgroundColor: 'rgba(4, 201, 166, 0.1)', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-primary)', fontSize: '13px', fontWeight: 'bold' }}>
-                            <DollarSign size={16} />
-                            Precio estimado: {formattedPrice}
+                          <div style={{ marginTop: '8px', padding: '8px', backgroundColor: 'rgba(4, 201, 166, 0.1)', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-primary)', fontSize: '12px', fontWeight: 'bold' }}>
+                            <DollarSign size={14} />
+                            Precio est.: {formattedPrice}
                           </div>
                         )}
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '6px' }}>Ubicación</label>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '4px' }}>Ubicación</label>
                         <Input value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} placeholder="Ej. Finca El Aguán" />
                       </div>
-                      <Button variant="primary" onClick={() => setStep(2)} disabled={!formData.productoId || !formData.location} style={{ marginTop: 'auto', display: 'flex', justifyContent: 'center', gap: '8px' }}>
+                      <Button variant="primary" onClick={() => setStep(2)} disabled={!formData.productoId || !formData.location} style={{ marginTop: 'auto', display: 'flex', justifyContent: 'center', gap: '6px', padding: '10px' }}>
                         Siguiente <ArrowRight size={16} />
                       </Button>
                     </>
@@ -432,18 +429,18 @@ export default function ClienteServicios() {
                   {step === 2 && (
                     <>
                       <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '6px' }}>Fecha de operación</label>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '4px' }}>Fecha de operación</label>
                         <Input type="date" value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} />
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '6px' }}>Hora aproximada</label>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '4px' }}>Hora aproximada</label>
                         <Input type="time" value={formData.time} onChange={e => setFormData({ ...formData, time: e.target.value })} />
                       </div>
-                      <div style={{ display: 'flex', gap: '12px', marginTop: 'auto' }}>
-                        <Button variant="outline-dark" onClick={() => setStep(1)} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
+                        <Button variant="outline-dark" onClick={() => setStep(1)} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '6px', padding: '10px' }}>
                           <ArrowLeft size={16} /> Atrás
                         </Button>
-                        <Button variant="primary" onClick={() => setStep(3)} disabled={!formData.date || !formData.time} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}>
+                        <Button variant="primary" onClick={() => setStep(3)} disabled={!formData.date || !formData.time} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '6px', padding: '10px' }}>
                           Revisar <ArrowRight size={16} />
                         </Button>
                       </div>
@@ -452,19 +449,19 @@ export default function ClienteServicios() {
 
                   {step === 3 && (
                     <>
-                      <div style={{ backgroundColor: 'var(--bg-color)', padding: '16px', borderRadius: '8px', border: '1px solid var(--light-gray)' }}>
-                        <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: 'var(--color-dark)' }}>Resumen</h4>
-                        <p style={{ margin: '0 0 4px 0', fontSize: '13px' }}><strong>Servicio:</strong> {selectedService?.nombre}</p>
-                        <p style={{ margin: '0 0 4px 0', fontSize: '13px' }}><strong>Precio estimado:</strong> {formattedPrice}</p>
-                        <p style={{ margin: '0 0 4px 0', fontSize: '13px' }}><strong>Fecha:</strong> {formData.date}</p>
-                        <p style={{ margin: '0 0 4px 0', fontSize: '13px' }}><strong>Hora aprox:</strong> {formData.time}</p>
-                        <p style={{ margin: 0, fontSize: '13px' }}><strong>Lugar:</strong> {formData.location}</p>
+                      <div style={{ backgroundColor: 'var(--bg-color)', padding: '12px', borderRadius: '6px', border: '1px solid var(--light-gray)' }}>
+                        <h4 style={{ margin: '0 0 8px 0', fontSize: '13px', color: 'var(--color-dark)' }}>Resumen</h4>
+                        <p style={{ margin: '0 0 4px 0', fontSize: '12px' }}><strong>Servicio:</strong> {selectedService?.nombre}</p>
+                        <p style={{ margin: '0 0 4px 0', fontSize: '12px' }}><strong>Precio:</strong> {formattedPrice}</p>
+                        <p style={{ margin: '0 0 4px 0', fontSize: '12px' }}><strong>Fecha:</strong> {formData.date}</p>
+                        <p style={{ margin: '0 0 4px 0', fontSize: '12px' }}><strong>Hora:</strong> {formData.time}</p>
+                        <p style={{ margin: 0, fontSize: '12px' }}><strong>Lugar:</strong> {formData.location}</p>
                       </div>
-                      <div style={{ display: 'flex', gap: '12px', marginTop: 'auto' }}>
-                        <Button variant="outline-dark" onClick={() => setStep(2)} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
+                        <Button variant="outline-dark" onClick={() => setStep(2)} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '6px', padding: '10px' }}>
                           <ArrowLeft size={16} /> Atrás
                         </Button>
-                        <Button variant="primary" onClick={handleSolicitarServicio} disabled={isSubmittingRequest} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}>
+                        <Button variant="primary" onClick={handleSolicitarServicio} disabled={isSubmittingRequest} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '6px', padding: '10px' }}>
                           {isSubmittingRequest ? 'Enviando...' : <><Check size={16} /> Enviar</>}
                         </Button>
                       </div>
@@ -477,6 +474,7 @@ export default function ClienteServicios() {
         </div>
       </div>
 
+      {/* Modal Calificar */}
       <Modal isOpen={isRatingModalOpen} onClose={() => setIsRatingModalOpen(false)} title="Calificar Servicio">
         <form onSubmit={handleSubmitRating} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           

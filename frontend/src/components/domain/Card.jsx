@@ -3,6 +3,7 @@ import { Check, Info, X } from "lucide-react";
 import { useNavigate } from 'react-router-dom';
 import { Button } from "../ui/Button";
 import { getProducto } from "../../api/droneService";
+import { useTheme } from '../../context/useTheme';
 
 const formatearPrecio = (precio) => {
     const num = Number(precio);
@@ -52,19 +53,176 @@ const GridDos = ({ children }) => (
     </div>
 );
 
+const PlaceholderCamera = () => {
+    const { theme } = useTheme();
+    const isLight = theme === 'light';
+
+    const colors = isLight
+        ? { bg: '#f7f8fa', line: '#9ca8b8', text: '#8993a4', border: '#e6eaef' }
+        : { bg: '#2c365e', line: '#8b94b8', text: '#b0b8d0', border: '#3d4874' };
+
+    return (
+        <div
+            style={{
+                width: '100%',
+                height: '100%',
+                background: colors.bg,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '14px',
+                position: 'relative',
+                overflow: 'hidden',
+            }}
+        >
+            <div
+                style={{
+                    position: 'relative',
+                    width: '118px',
+                    height: '83px',
+                    color: colors.line,
+                }}
+            >
+                <div
+                    style={{
+                        position: 'absolute',
+                        bottom: '67px',
+                        left: '17px',
+                        width: '32px',
+                        height: '15px',
+                        background: colors.bg,
+                        border: `1.5px solid ${colors.line}`,
+                        borderBottom: 'none',
+                        borderRadius: '5px 5px 0 0',
+                        zIndex: 2,
+                    }}
+                />
+                <div
+                    style={{
+                        position: 'absolute',
+                        bottom: '67px',
+                        left: '88px',
+                        width: '15px',
+                        height: '6px',
+                        background: colors.bg,
+                        border: `1.5px solid ${colors.line}`,
+                        borderBottom: 'none',
+                        borderRadius: '3px 3px 0 0',
+                        zIndex: 2,
+                    }}
+                />
+                <div
+                    style={{
+                        position: 'absolute',
+                        bottom: 0,
+                        left: 0,
+                        width: '118px',
+                        height: '67px',
+                        background: colors.bg,
+                        border: `1.5px solid ${colors.line}`,
+                        borderRadius: '10px',
+                    }}
+                >
+                    <div
+                        style={{
+                            position: 'absolute',
+                            top: '10px',
+                            left: '59px',
+                            width: '7px',
+                            height: '7px',
+                            border: `1.5px solid ${colors.line}`,
+                            borderRadius: '50%',
+                            background: colors.bg,
+                        }}
+                    />
+                    <div
+                        style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            width: '45px',
+                            height: '45px',
+                            margin: '-22.5px 0 0 -22.5px',
+                            border: `1.5px solid ${colors.line}`,
+                            borderRadius: '50%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: '27px',
+                                height: '27px',
+                                border: `1.5px solid ${colors.line}`,
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    width: '13px',
+                                    height: '13px',
+                                    borderRadius: '50%',
+                                    background:
+                                        'radial-gradient(circle at 32% 30%, #7ee8ff 0%, #2dd2f6 55%, #0e9fc2 100%)',
+                                    position: 'relative',
+                                }}
+                            >
+                                <div
+                                    style={{
+                                        position: 'absolute',
+                                        top: '2px',
+                                        left: '3px',
+                                        width: '3px',
+                                        height: '3px',
+                                        borderRadius: '50%',
+                                        background: 'rgba(255, 255, 255, 0.75)',
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <span
+                style={{
+                    fontSize: '10px',
+                    fontWeight: '500',
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: colors.text,
+                }}
+            >
+                Sin vista previa
+            </span>
+        </div>
+    );
+};
+
 const DetalleContenido = ({ detalle }) => {
     const especificaciones = detalle.especificaciones || [];
     const articulo = detalle.articulo;
     const variantes = detalle.variantes || [];
     const suscripcion = detalle.suscripcion;
 
+    const esServicio = detalle.tipo_producto === 'SERVICIO';
     const esSuscripcion = !!suscripcion;
-    const mostrarDisponibilidad = !esSuscripcion;
+    const mostrarDisponibilidad = !esSuscripcion && !esServicio;
 
     const tieneFichaTecnica = articulo && (
         articulo.marca || articulo.modelo || articulo.peso_kg ||
         articulo.dimensiones || articulo.tiempo_vuelo_max_min || articulo.alcance_max_km
     );
+
+    const tituloVariantes = esSuscripcion
+        ? 'Planes disponibles'
+        : esServicio
+            ? 'Opciones de servicio'
+            : 'Variantes';
 
     return (
         <div>
@@ -131,7 +289,7 @@ const DetalleContenido = ({ detalle }) => {
 
             {variantes.length > 0 && (
                 <section style={{ marginBottom: '14px' }}>
-                    <SectionTitle>{esSuscripcion ? 'Planes disponibles' : 'Variantes'}</SectionTitle>
+                    <SectionTitle>{tituloVariantes}</SectionTitle>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                         {variantes.map((v) => (
                             <div
@@ -292,7 +450,7 @@ const InfoButton = ({ onClick }) => (
             position: 'absolute',
             top: '10px',
             right: '10px',
-            background: 'rgba(255,255,255,0.95)',
+            background: 'var(--white)',
             border: '1px solid var(--light-gray)',
             borderRadius: '50%',
             width: '32px',
@@ -311,7 +469,7 @@ const InfoButton = ({ onClick }) => (
             e.currentTarget.style.color = 'var(--white)';
         }}
         onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'rgba(255,255,255,0.95)';
+            e.currentTarget.style.background = 'var(--white)';
             e.currentTarget.style.color = 'var(--color-dark)';
         }}
         aria-label="Ver información detallada"
@@ -331,7 +489,7 @@ export const ServiceCard = ({ service, onSuscribir }) => {
             <article
                 style={{
                     background: "var(--white)",
-                    padding: "20px",
+                    padding: "16px 18px",
                     borderRadius: "10px",
                     border: service.destacado ? "2px solid var(--color-primary)" : "1px solid var(--light-gray)",
                     display: "flex",
@@ -367,29 +525,29 @@ export const ServiceCard = ({ service, onSuscribir }) => {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "flex-start",
-                    marginBottom: "15px",
+                    marginBottom: "10px",
                     paddingRight: "35px",
                 }}>
                     <div style={{
                         background: "rgba(4, 201, 166, 0.1)", color: "var(--color-primary)",
-                        padding: "10px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center"
+                        padding: "8px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center"
                     }}>
-                        <Icon size={20} strokeWidth={2} />
+                        <Icon size={18} strokeWidth={2} />
                     </div>
-                    <span style={{ color: "var(--light-gray)", fontSize: "24px", fontWeight: "900", fontFamily: "monospace" }}>
+                    <span style={{ color: "var(--light-gray)", fontSize: "22px", fontWeight: "900", fontFamily: "monospace" }}>
                         {service.number}
                     </span>
                 </div>
 
-                <h3 style={{ color: "var(--color-dark)", fontSize: "18px", margin: "0 0 8px 0", fontWeight: "800" }}>
+                <h3 style={{ color: "var(--color-dark)", fontSize: "17px", margin: "0 0 6px 0", fontWeight: "800" }}>
                     {service.title}
                 </h3>
-                <p style={{ color: "var(--text-light)", fontSize: "13px", lineHeight: "1.5", margin: "0 0 15px 0" }}>
+                <p style={{ color: "var(--text-light)", fontSize: "13px", lineHeight: "1.45", margin: "0 0 12px 0" }}>
                     {service.description}
                 </p>
 
-                <div style={{ marginBottom: "15px", borderBottom: "1px solid var(--light-gray)", paddingBottom: "15px" }}>
-                    <span style={{ fontSize: "28px", fontWeight: "900", color: "var(--color-dark)" }}>
+                <div style={{ marginBottom: "12px" }}>
+                    <span style={{ fontSize: "25px", fontWeight: "900", color: "var(--color-dark)" }}>
                         {service.price}
                     </span>
                     <span style={{ fontSize: "13px", color: "var(--text-light)", marginLeft: "5px" }}>
@@ -397,7 +555,7 @@ export const ServiceCard = ({ service, onSuscribir }) => {
                     </span>
                 </div>
 
-                <ul style={{ listStyle: "none", padding: 0, margin: "0 0 20px 0", display: "flex", flexDirection: "column", gap: "8px", flexGrow: 1 }}>
+                <ul style={{ listStyle: "none", padding: 0, margin: "0 0 14px 0", display: "flex", flexDirection: "column", gap: "6px", flexGrow: 1 }}>
                     {service.features.map((feature, i) => (
                         <li key={i} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "var(--color-dark)" }}>
                             <div style={{ background: "rgba(4, 201, 166, 0.15)", padding: "3px", borderRadius: "50%", display: "flex" }}>
@@ -424,9 +582,12 @@ export const ServiceCard = ({ service, onSuscribir }) => {
     );
 };
 
-export const ProductCard = ({ product, onCotizar }) => {
+export const ProductCard = ({ product, onCotizar, buttonLabel = 'Cotizar Equipo' }) => {
     const navigate = useNavigate();
     const [modalAbierto, setModalAbierto] = useState(false);
+    const [imgError, setImgError] = useState(false);
+
+    const showPlaceholder = !product.image || imgError;
 
     return (
         <>
@@ -473,21 +634,30 @@ export const ProductCard = ({ product, onCotizar }) => {
                     borderTopLeftRadius: product.destacado ? "8px" : "9px",
                     borderTopRightRadius: product.destacado ? "8px" : "9px"
                 }}>
-                    <img
-                        src={product.image}
-                        alt={product.name}
-                        loading="lazy"
-                        style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform 0.5s ease" }}
-                        onMouseEnter={(e) => e.currentTarget.style.transform = "scale(1.05)"}
-                        onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
-                    />
-                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,0.3) 0%, transparent 40%)" }} />
+                    {showPlaceholder ? (
+                        <PlaceholderCamera />
+                    ) : (
+                        <img
+                            src={product.image}
+                            alt={product.name}
+                            loading="lazy"
+                            onError={() => setImgError(true)}
+                            style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform 0.5s ease" }}
+                            onMouseEnter={(e) => e.currentTarget.style.transform = "scale(1.05)"}
+                            onMouseLeave={(e) => e.currentTarget.style.transform = "scale(1)"}
+                        />
+                    )}
+                    {!showPlaceholder && (
+                        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,0.3) 0%, transparent 40%)" }} />
+                    )}
                 </div>
 
                 <div style={{ padding: "20px", display: "flex", flexDirection: "column", flexGrow: 1 }}>
-                    <span style={{ color: "var(--text-light)", fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "5px" }}>
-                        {product.category}
-                    </span>
+                    {product.category && (
+                        <span style={{ color: "var(--text-light)", fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "5px" }}>
+                            {product.category}
+                        </span>
+                    )}
                     <h3 style={{ color: "var(--color-dark)", fontSize: "18px", margin: "0 0 8px 0", fontWeight: "800" }}>
                         {product.name}
                     </h3>
@@ -508,7 +678,7 @@ export const ProductCard = ({ product, onCotizar }) => {
                         {product.description}
                     </p>
 
-                    <div style={{ marginBottom: "15px", borderBottom: "1px solid var(--light-gray)", paddingBottom: "15px" }}>
+                    <div style={{ marginBottom: "15px" }}>
                         <span style={{ fontSize: "10px", color: "var(--text-light)", fontWeight: "bold", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
                             Precio
                         </span>
@@ -523,7 +693,7 @@ export const ProductCard = ({ product, onCotizar }) => {
                         style={{ width: "100%", padding: "10px" }}
                         onClick={() => (onCotizar ? onCotizar() : navigate('/formulario-contacto'))}
                     >
-                        Cotizar Equipo
+                        {buttonLabel}
                     </Button>
                 </div>
             </article>

@@ -4,24 +4,20 @@ from .models import (
     Producto, Variante, Resenia, Suscripcion, EspecificacionProducto
 )
 
-
 class CategoriaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categoria
         fields = ['id', 'nombre', 'descripcion', 'categoria_padre']
-
 
 class ImagenArticuloSerializer(serializers.ModelSerializer):
     class Meta:
         model = ImagenArticulo
         fields = ['id', 'url_imagen', 'imagen_principal', 'orden']
 
-
 class AtributoVarianteSerializer(serializers.ModelSerializer):
     class Meta:
         model = AtributoVariante
         fields = ['nombre_atributo', 'valor_atributo']
-
 
 class VarianteSerializer(serializers.ModelSerializer):
     atributos = AtributoVarianteSerializer(many=True, read_only=True)
@@ -44,7 +40,6 @@ class VarianteSerializer(serializers.ModelSerializer):
         tarifa = getattr(obj, 'tarifa_alquiler', None)
         return str(tarifa.precio_dia) if tarifa is not None and tarifa.activa else None
 
-
 class ArticulosSerializer(serializers.ModelSerializer):
     imagenes = ImagenArticuloSerializer(many=True, read_only=True)
 
@@ -52,18 +47,15 @@ class ArticulosSerializer(serializers.ModelSerializer):
         model = Articulo
         fields = ['marca', 'modelo', 'peso_kg', 'dimensiones', 'tiempo_vuelo_max_min', 'alcance_max_km', 'imagenes']
 
-
 class SuscripcionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Suscripcion
         fields = ['periodo_facturacion_dias', 'cantidad_mantenimientos_incluidos', 'nivel_cobertura', 'renovacion_automatica']
 
-
 class EspecificacionProductoSerializer(serializers.ModelSerializer):
     class Meta:
         model = EspecificacionProducto
         fields = ['clave_espec', 'valor_espec']
-
 
 class ProductoListaSerializer(serializers.ModelSerializer):
     categoria = serializers.StringRelatedField()
@@ -73,13 +65,14 @@ class ProductoListaSerializer(serializers.ModelSerializer):
     imagen_principal = serializers.SerializerMethodField()
     suscripcion = SuscripcionSerializer(read_only=True, allow_null=True)
     especificaciones = EspecificacionProductoSerializer(many=True, read_only=True)
+    peso_kg = serializers.SerializerMethodField()
 
     class Meta:
         model = Producto
         fields = [
             'id', 'nombre', 'descripcion', 'categoria', 'tipo_producto',
             'marca', 'precio_desde', 'disponible', 'imagen_principal',
-            'suscripcion', 'especificaciones', 'es_destacado'
+            'suscripcion', 'especificaciones', 'es_destacado', 'peso_kg'
         ]
 
     def get_imagen_principal(self, obj):
@@ -91,6 +84,11 @@ class ProductoListaSerializer(serializers.ModelSerializer):
                 return imagen.url_imagen
         return None
 
+    def get_peso_kg(self, obj):
+        articulo = getattr(obj, 'articulo', None)
+        if articulo and articulo.peso_kg is not None:
+            return str(articulo.peso_kg)
+        return None
 
 class ProductoDetalleSerializer(ProductoListaSerializer):
     articulo = ArticulosSerializer(read_only=True, allow_null=True)
@@ -98,7 +96,6 @@ class ProductoDetalleSerializer(ProductoListaSerializer):
 
     class Meta(ProductoListaSerializer.Meta):
         fields = ProductoListaSerializer.Meta.fields + ['fecha_publicacion', 'articulo', 'variantes']
-
 
 class ReseniaSerializer(serializers.ModelSerializer):
     class Meta:

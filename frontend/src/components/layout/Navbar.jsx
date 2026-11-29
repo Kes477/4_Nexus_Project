@@ -14,212 +14,81 @@ import {
 import { useCarrito } from '../../hooks/useCarrito';
 import { useTheme } from '../../context/useTheme';
 
-// CONFIGURACION DE VARIABLES DE ENTORNO
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-
-// CONFIGURACION DE NAVEGACION PUBLICA
 
 const publicNavItems = [
   { id: 'inicio', label: 'Inicio', dedicatedPath: null, icono: Home },
   { id: 'nosotros', label: 'Nosotros', dedicatedPath: null, icono: Users },
   {
-    id: 'suscripciones',
-    label: 'Suscripciones',
-    dedicatedPath: '/suscription',
-    icono: CreditCard,
-  },
-  {
-    id: 'equipos',
-    label: 'Equipos',
-    dedicatedPath: '/catalog',
-    icono: Plane,
+    id: 'catalogo',
+    label: 'Catálogo',
+    icono: Package,
+    submenu: [
+      { id: 'equipos', label: 'Drones', dedicatedPath: '/catalog', icono: Plane },
+      { id: 'suscripciones', label: 'Suscripciones', dedicatedPath: '/suscription', icono: CreditCard },
+      { id: 'servicios', label: 'Servicios', dedicatedPath: '/services', icono: Wrench },
+    ],
   },
   { id: 'proceso', label: 'Proceso', dedicatedPath: null, icono: Workflow },
   { id: 'contacto', label: 'Contacto', dedicatedPath: null, icono: Mail },
 ];
 
-// CONFIGURACION DE MENUS POR ROL
-
 const menusPorRol = {
-
-  // CLIENTE
-
   cliente: {
     titulo: 'Servicios',
     rutaBase: '/cliente',
-
     opciones: [
-      {
-        ruta: 'suscripciones',
-        nombre: 'Suscripciones',
-        icono: CreditCard,
-      },
-      {
-        ruta: 'drones',
-        nombre: 'Drones',
-        icono: Plane,
-      },
-      {
-        ruta: 'equipos',
-        nombre: 'Mis equipos',
-        icono: Package,
-      },
-      {
-        ruta: 'reparaciones',
-        nombre: 'Mis reparaciones',
-        icono: Wrench,
-      },
-      {
-        ruta: 'historial-reparaciones',
-        nombre: 'Historial de reparaciones',
-        icono: History,
-      },
-      {
-        ruta: 'servicios',
-        nombre: 'Mis Servicios',
-        icono: FileText,
-      },
-      {
-        ruta: 'historial',
-        nombre: 'Historial',
-        icono: History,
-      },
+      { ruta: 'drones', nombre: 'Drones', icono: Plane },
+      { ruta: 'suscripciones', nombre: 'Suscripciones', icono: CreditCard },
+      { ruta: 'servicios', nombre: 'Servicios', icono: FileText },
+      { ruta: 'equipos', nombre: 'Mis equipos', icono: Package },
+      { ruta: 'reparaciones', nombre: 'Mis reparaciones', icono: Wrench },
+      { ruta: 'historial-reparaciones', nombre: 'Historial de reparaciones', icono: History },
+      { ruta: 'historial', nombre: 'Historial', icono: History },
     ],
   },
-
-  // ADMINISTRADOR
-
   admin: {
     titulo: 'Gestión',
     rutaBase: '/admin',
-
     opciones: [
-      {
-        ruta: 'usuarios',
-        nombre: 'Usuarios',
-        icono: Users,
-      },
-      {
-        ruta: 'roles',
-        nombre: 'Roles y permisos',
-        icono: Shield,
-      },
-      {
-        ruta: 'operaciones',
-        nombre: 'Operaciones Globales',
-        icono: Globe,
-      },
-      {
-        ruta: 'reparaciones',
-        nombre: 'Reparaciones',
-        icono: Wrench,
-      },
-      {
-        ruta: 'precios',
-        nombre: 'Precios',
-        icono: Tag,
-      },
-      {
-        ruta: 'historial',
-        nombre: 'Historial',
-        icono: History,
-      },
+      { ruta: 'usuarios', nombre: 'Usuarios', icono: Users },
+      { ruta: 'roles', nombre: 'Roles y permisos', icono: Shield },
+      { ruta: 'inventario', nombre: 'Inventario', icono: Package },
+      { ruta: 'operaciones', nombre: 'Operaciones Globales', icono: Globe },
+      { ruta: 'reparaciones', nombre: 'Reparaciones', icono: Wrench },
+      { ruta: 'precios', nombre: 'Precios', icono: Tag },
+      { ruta: 'historial', nombre: 'Historial', icono: History },
     ],
   },
-
-  // PILOTO
-
   piloto: {
     titulo: 'Vuelos',
     rutaBase: '/piloto',
-
     opciones: [
-      {
-        ruta: 'misiones',
-        nombre: 'Mis Misiones',
-        icono: Navigation,
-      },
-      {
-        ruta: 'bitacora',
-        nombre: 'Bitácora',
-        icono: BookOpen,
-      },
-      {
-        ruta: 'facturacion',
-        nombre: 'Facturación',
-        icono: Receipt,
-      },
-      {
-        ruta: 'historial',
-        nombre: 'Calificaciones',
-        icono: Star,
-      },
+      { ruta: 'misiones', nombre: 'Mis Misiones', icono: Navigation },
+      { ruta: 'bitacora', nombre: 'Bitácora', icono: BookOpen },
+      { ruta: 'facturacion', nombre: 'Facturación', icono: Receipt },
+      { ruta: 'historial', nombre: 'Calificaciones', icono: Star },
     ],
   },
-
-  // TECNICO
-
   tecnico: {
     titulo: 'Mantenimiento',
     rutaBase: '/tecnico',
-
     opciones: [
-      {
-        ruta: 'ordenes',
-        nombre: 'Órdenes asignadas',
-        icono: ClipboardList,
-      },
+      { ruta: 'ordenes', nombre: 'Órdenes asignadas', icono: ClipboardList },
     ],
   },
 };
 
-// COMPONENTE PRINCIPAL NAVBAR
-
 const Navbar = () => {
-
   const location = useLocation();
   const navigate = useNavigate();
 
-  // ESTADOS DE LA INTERFAZ
-
   const [isServicesOpen, setIsServicesOpen] = useState(false);
   const servicesMenuRef = useRef(null);
+  const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  const catalogMenuRef = useRef(null);
   const [isUserOpen, setIsUserOpen] = useState(false);
   const userMenuRef = useRef(null);
-
-  useEffect(() => {
-    if (!isUserOpen) return;
-
-    const manejarClickExterno = (evento) => {
-      if (
-        userMenuRef.current &&
-        !userMenuRef.current.contains(evento.target)
-      ) {
-        setIsUserOpen(false);
-        setHoveredPath(null);
-      }
-    };
-
-    const manejarTeclado = (evento) => {
-      if (evento.key === 'Escape') {
-        setIsUserOpen(false);
-        setHoveredPath(null);
-      }
-    };
-
-    document.addEventListener('pointerdown', manejarClickExterno);
-    document.addEventListener('keydown', manejarTeclado);
-
-    return () => {
-      document.removeEventListener('pointerdown', manejarClickExterno);
-      document.removeEventListener('keydown', manejarTeclado);
-    };
-  }, [isUserOpen]);
-
-  useEffect(() => {
-    setIsUserOpen(false);
-    setHoveredPath(null);
-  }, [location.key]);
 
   const [hoveredPath, setHoveredPath] = useState(null);
   const [isThemeHovered, setIsThemeHovered] = useState(false);
@@ -231,8 +100,6 @@ const Navbar = () => {
   const [filtroNotif, setFiltroNotif] = useState('todas');
 
   const prevMisionesRef = useRef([]);
-
-  // CONTEXTOS
 
   const { theme, toggleTheme } = useTheme();
 
@@ -246,8 +113,6 @@ const Navbar = () => {
   } = useSesion();
 
   const { cantidadArticulos } = useCarrito();
-
-  // DETERMINAR ROL Y RUTA BASE
 
   const panelesDisponibles = obtenerPaneles(usuario);
 
@@ -285,14 +150,19 @@ const Navbar = () => {
     ? {
         ...menuOriginal,
         opciones: menuOriginal.opciones.filter(opcion => {
+          if (opcion.ruta === 'inventario') {
+                    return tieneAlgunPermiso([
+                        'inventario.view_almacen',
+                        'inventario.view_inventario',
+                        'inventario.view_movimientoinventario',
+                        'inventario.view_estadodron'
+                    ]);
+                }
 
-          const permiso =
-            PERMISOS_MENU_ADMIN[opcion.ruta];
-
+                const permiso = PERMISOS_MENU_ADMIN[opcion.ruta];
           if (permiso) {
             return tienePermiso(permiso);
           }
-
           return esAdministrador;
         }),
       }
@@ -317,20 +187,103 @@ const Navbar = () => {
   const isLight = theme === 'light';
 
   useEffect(() => {
-    if (userRole === 'piloto' && usuario?.id) {
-      const storedLeidas = localStorage.getItem(`nexus_notif_leidas_${usuario.id}`);
-      if (storedLeidas) {
-        setLeidasIds(JSON.parse(storedLeidas));
+    if (!isUserOpen) return;
+
+    const manejarClickExterno = (evento) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(evento.target)) {
+        setIsUserOpen(false);
+        setHoveredPath(null);
       }
-      const storedEliminadas = localStorage.getItem(`nexus_notif_eliminadas_${usuario.id}`);
-      if (storedEliminadas) {
-        setEliminadasIds(JSON.parse(storedEliminadas));
+    };
+
+    const manejarTeclado = (evento) => {
+      if (evento.key === 'Escape') {
+        setIsUserOpen(false);
+        setHoveredPath(null);
       }
-    }
-  }, [userRole, usuario]);
+    };
+
+    document.addEventListener('pointerdown', manejarClickExterno);
+    document.addEventListener('keydown', manejarTeclado);
+
+    return () => {
+      document.removeEventListener('pointerdown', manejarClickExterno);
+      document.removeEventListener('keydown', manejarTeclado);
+    };
+  }, [isUserOpen]);
 
   useEffect(() => {
-    if (userRole !== 'piloto' || !usuario?.id) return;
+    if (!isCatalogOpen) return;
+
+    const manejarClickExterno = (evento) => {
+      if (catalogMenuRef.current && !catalogMenuRef.current.contains(evento.target)) {
+        setIsCatalogOpen(false);
+        setHoveredPath(null);
+      }
+    };
+
+    const manejarTeclado = (evento) => {
+      if (evento.key === 'Escape') {
+        setIsCatalogOpen(false);
+        setHoveredPath(null);
+      }
+    };
+
+    document.addEventListener('pointerdown', manejarClickExterno);
+    document.addEventListener('keydown', manejarTeclado);
+
+    return () => {
+      document.removeEventListener('pointerdown', manejarClickExterno);
+      document.removeEventListener('keydown', manejarTeclado);
+    };
+  }, [isCatalogOpen]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsUserOpen(false);
+      setIsCatalogOpen(false);
+      setHoveredPath(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [location.key]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    if (usuario?.id) {
+      const storedLeidas = localStorage.getItem(`nexus_notif_leidas_${usuario.id}`);
+      const storedEliminadas = localStorage.getItem(`nexus_notif_eliminadas_${usuario.id}`);
+
+      const parsedLeidas = storedLeidas ? JSON.parse(storedLeidas) : [];
+      const parsedEliminadas = storedEliminadas ? JSON.parse(storedEliminadas) : [];
+
+      setTimeout(() => {
+        if (isMounted) {
+          setLeidasIds(parsedLeidas);
+          setEliminadasIds(parsedEliminadas);
+          setNotificaciones([]);
+          prevMisionesRef.current = [];
+        }
+      }, 0);
+    } else {
+      setTimeout(() => {
+        if (isMounted) {
+          setLeidasIds([]);
+          setEliminadasIds([]);
+          setNotificaciones([]);
+          prevMisionesRef.current = [];
+        }
+      }, 0);
+    }
+
+    return () => { isMounted = false; };
+  }, [usuario?.id]);
+
+  useEffect(() => {
+    if (userRole !== 'piloto' || !usuario?.id) {
+      const timer = setTimeout(() => setNotificaciones([]), 0);
+      return () => clearTimeout(timer);
+    }
 
     const fetchNotificaciones = async (isInitial = false) => {
       try {
@@ -345,7 +298,13 @@ const Navbar = () => {
           const data = await response.json();
           const misionesPendientes = Array.isArray(data) ? data : (data.results || []);
 
-          notifs = misionesPendientes
+          const misMisiones = misionesPendientes.filter(m => {
+             const pilotId = m.piloto_id || m.piloto || m.id_piloto;
+             if (pilotId) return pilotId === usuario.id;
+             return true;
+          });
+
+          notifs = misMisiones
             .filter(m => !eliminadasIds.includes(`mision-${m.id}`))
             .map(m => ({
               id: `mision-${m.id}`,
@@ -364,7 +323,7 @@ const Navbar = () => {
           if (nuevasMisiones.length > 0) {
             const audio = new Audio('https://cdn.pixabay.com/download/audio/2021/08/04/audio_bb630cc098.mp3?filename=bell-notification-9585.mp3');
             audio.volume = 1.0;
-            audio.play().catch(e => console.log('Autoplay bloqueado.'));
+            audio.play().catch(() => {});
           }
         }
 
@@ -382,7 +341,7 @@ const Navbar = () => {
     }, 5000);
 
     return () => clearInterval(intervalId);
-  }, [userRole, usuario, basePath, eliminadasIds]);
+  }, [userRole, usuario?.id, basePath, eliminadasIds]);
 
   const actualizarLeidas = (nuevasLeidas) => {
     setLeidasIds(nuevasLeidas);
@@ -405,9 +364,7 @@ const Navbar = () => {
   };
 
   const marcarIndividualComoLeida = (id, e) => {
-    if (e) {
-      e.stopPropagation();
-    }
+    if (e) e.stopPropagation();
     if (!leidasIds.includes(id)) {
       const nuevasLeidas = [...leidasIds, id];
       actualizarLeidas(nuevasLeidas);
@@ -442,7 +399,7 @@ const Navbar = () => {
   const handleLinkClick = (link, notifId, e) => {
     e.preventDefault();
     marcarIndividualComoLeida(notifId, e);
-    window.location.href = link;
+    navigate(link);
   };
 
   const getTiempoRelativo = (fechaString) => {
@@ -478,8 +435,6 @@ const Navbar = () => {
 
   const notificacionesNoLeidas = notificaciones.filter(n => !leidasIds.includes(n.id));
 
-  // ESTILOS DE NAVEGACION
-
   const linkStyle = (path) => ({
     display: 'flex',
     alignItems: 'center',
@@ -504,8 +459,6 @@ const Navbar = () => {
     cursor: 'pointer',
   });
 
-  // ESTILOS DE MENUS DESPLEGABLES
-
   const dropdownStyle = {
     position: 'absolute',
     top: '100%',
@@ -522,21 +475,19 @@ const Navbar = () => {
     zIndex: 1001,
   };
 
-  // CONTROL DE MENUS
-
   useEffect(() => {
-    setIsServicesOpen(false);
-    setHoveredPath(null);
+    const timer = setTimeout(() => {
+      setIsServicesOpen(false);
+      setHoveredPath(null);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [location.key]);
 
   useEffect(() => {
     if (!isServicesOpen) return;
 
     const manejarClickExterno = (evento) => {
-      if (
-        servicesMenuRef.current &&
-        !servicesMenuRef.current.contains(evento.target)
-      ) {
+      if (servicesMenuRef.current && !servicesMenuRef.current.contains(evento.target)) {
         setIsServicesOpen(false);
         setHoveredPath(null);
       }
@@ -562,22 +513,30 @@ const Navbar = () => {
     setIsServicesOpen(anterior => !anterior);
     setIsNotifOpen(false);
     setIsUserOpen(false);
+    setIsCatalogOpen(false);
+  };
+
+  const toggleCatalogMenu = () => {
+    setIsCatalogOpen(anterior => !anterior);
+    setIsNotifOpen(false);
+    setIsUserOpen(false);
+    setIsServicesOpen(false);
   };
 
   const toggleUserMenu = () => {
     setIsUserOpen(anterior => !anterior);
     setIsNotifOpen(false);
     setIsServicesOpen(false);
+    setIsCatalogOpen(false);
   };
 
   const cerrarMenus = () => {
     setIsNotifOpen(false);
     setIsServicesOpen(false);
+    setIsCatalogOpen(false);
     setIsUserOpen(false);
     setHoveredPath(null);
   };
-
-  // CERRAR SESION
 
   const handleLogout = () => {
     cerrarMenus();
@@ -605,6 +564,82 @@ const Navbar = () => {
 
   const renderPublicLink = (item) => {
     const Icono = item.icono;
+
+    if (item.submenu) {
+      if (isLanding) {
+        return (
+          <a
+            key={item.id}
+            href={`#${item.id}`}
+            className="nav-link"
+            style={publicLinkStyle}
+          >
+            <Icono size={16} />
+            {item.label}
+          </a>
+        );
+      }
+
+      const isCatalogActive = item.submenu.some(sub => location.pathname === sub.dedicatedPath);
+      const isResalted = isCatalogActive || isCatalogOpen || hoveredPath === item.id;
+
+      return (
+        <div key={item.id} ref={catalogMenuRef} style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={toggleCatalogMenu}
+            onMouseEnter={() => setHoveredPath(item.id)}
+            onMouseLeave={() => setHoveredPath(null)}
+            aria-expanded={isCatalogOpen}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: 0,
+              fontFamily: 'inherit',
+              fontSize: 'inherit',
+              fontWeight: 'inherit',
+              color: isResalted ? 'var(--color-primary)' : 'var(--color-dark)',
+              transition: 'color 0.2s ease',
+            }}
+          >
+            <Icono size={16} />
+            {item.label}
+            <ChevronDown
+              size={14}
+              style={{
+                transform: isCatalogOpen ? 'rotate(180deg)' : 'none',
+                transition: 'all 0.3s',
+              }}
+            />
+          </button>
+
+          {isCatalogOpen && (
+            <div style={dropdownStyle}>
+              {item.submenu.map(sub => {
+                const SubIcono = sub.icono;
+                return (
+                  <Link
+                    key={sub.id}
+                    to={sub.dedicatedPath}
+                    style={linkStyle(sub.dedicatedPath)}
+                    onClick={cerrarMenus}
+                    onMouseEnter={() => setHoveredPath(sub.dedicatedPath)}
+                    onMouseLeave={() => setHoveredPath(null)}
+                  >
+                    <SubIcono size={16} />
+                    {sub.label}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
 
     if (isLanding) {
       return (
@@ -666,8 +701,6 @@ const Navbar = () => {
     );
   };
 
-  // INTERFAZ PRINCIPAL
-
   return (
     <>
       <style>{`
@@ -690,8 +723,6 @@ const Navbar = () => {
         }
       `}</style>
       <nav className="navbar">
-
-        {/* LOGOTIPO CON IMAGEN DINÁMICA */}
         <Link
           to={isDashboard ? inicioPanel : '/'}
           onClick={cerrarMenus}
@@ -713,7 +744,6 @@ const Navbar = () => {
           />
         </Link>
 
-        {/* NAVEGACION CENTRAL */}
         <div
           className="nav-links"
           style={{
@@ -722,14 +752,12 @@ const Navbar = () => {
             gap: '30px',
           }}
         >
-
           {!isDashboard ? (
             <>
               {publicNavItems.map(renderPublicLink)}
             </>
           ) : (
             <>
-              {/* DASHBOARD */}
               <Link
                 to={inicioPanel}
                 style={linkStyle(basePath)}
@@ -741,7 +769,6 @@ const Navbar = () => {
                 Dashboard
               </Link>
 
-              {/* MENU DESPLEGABLE SEGUN EL ROL */}
               <div ref={servicesMenuRef} style={{ position: 'relative' }}>
                 <button
                   type="button"
@@ -768,24 +795,22 @@ const Navbar = () => {
                 )}
               </div>
 
-              {/* SOPORTE */}
-              {userRole !== 'tecnico' && (!mostrarGestion || esAdministrador) && (
-<Link
-                to={`${basePath}/soporte`}
-                style={linkStyle(`${basePath}/soporte`)}
-                onClick={cerrarMenus}
-                onMouseEnter={() => setHoveredPath(`${basePath}/soporte`)}
-                onMouseLeave={() => setHoveredPath(null)}
-              >
-                <MessageSquare size={18} />
-                Soporte
-              </Link>
-)}
+              {(!mostrarGestion || esAdministrador) && (
+                <Link
+                  to={`${basePath}/soporte`}
+                  style={linkStyle(`${basePath}/soporte`)}
+                  onClick={cerrarMenus}
+                  onMouseEnter={() => setHoveredPath(`${basePath}/soporte`)}
+                  onMouseLeave={() => setHoveredPath(null)}
+                >
+                  <MessageSquare size={18} />
+                  Soporte
+                </Link>
+              )}
             </>
           )}
         </div>
 
-        {/* CONTROLES DEL LADO DERECHO */}
         <div
           style={{
             display: 'flex',
@@ -793,7 +818,6 @@ const Navbar = () => {
             gap: '15px',
           }}
         >
-
           {!isDashboard && (
             <button
               onClick={toggleTheme}
@@ -819,12 +843,38 @@ const Navbar = () => {
             </button>
           )}
 
-          {isDashboard && userRole === 'piloto' && (
+          {usuario && panelesDisponibles.some(panel => panel.id === 'cliente') && (
+            <Link
+              to="/cliente/carrito"
+              title="Mi carrito"
+              style={{
+                width: '40px', height: '40px', borderRadius: '50%', display: 'flex',
+                alignItems: 'center', justifyContent: 'center', position: 'relative',
+                background: 'var(--bg-color)', border: '1px solid var(--light-gray)',
+                color: 'var(--color-dark)', textDecoration: 'none',
+              }}
+            >
+              <ShoppingCart size={18} />
+              {cantidadArticulos > 0 && (
+                <span style={{
+                  position: 'absolute', top: '-4px', right: '-4px', background: 'var(--color-primary)',
+                  color: 'white', fontSize: '10px', fontWeight: 'bold', minWidth: '18px', height: '18px',
+                  padding: '0 4px', borderRadius: '9px', display: 'flex', alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                  {cantidadArticulos}
+                </span>
+              )}
+            </Link>
+          )}
+
+          {isDashboard && (
             <div style={{ position: 'relative' }}>
               <button
                 onClick={() => {
                   setIsNotifOpen(anterior => !anterior);
                   setIsServicesOpen(false);
+                  setIsCatalogOpen(false);
                   setIsUserOpen(false);
                 }}
                 style={{
@@ -938,44 +988,17 @@ const Navbar = () => {
             </div>
           )}
 
-          {usuario && panelesDisponibles.some(panel => panel.id === 'cliente') && (
-            <Link
-              to="/cliente/carrito"
-              title="Mi carrito"
-              style={{
-                width: '40px', height: '40px', borderRadius: '50%', display: 'flex',
-                alignItems: 'center', justifyContent: 'center', position: 'relative',
-                background: 'var(--bg-color)', border: '1px solid var(--light-gray)',
-                color: 'var(--color-dark)', textDecoration: 'none',
-              }}
-            >
-              <ShoppingCart size={18} />
-              {cantidadArticulos > 0 && (
-                <span style={{
-                  position: 'absolute', top: '-4px', right: '-4px', background: 'var(--color-primary)',
-                  color: 'white', fontSize: '10px', fontWeight: 'bold', minWidth: '18px', height: '18px',
-                  padding: '0 4px', borderRadius: '9px', display: 'flex', alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                  {cantidadArticulos}
-                </span>
-              )}
-            </Link>
-          )}
-
-          {/* ACCESO PUBLICO O MENU DE USUARIO */}
           {!isDashboard ? (
             <Link to={usuario ? inicioPanel : '/login'}>
               <Button
                 variant="outline-dark"
                 size="sm"
               >
-                {usuario ? 'Ir a mi panel' : 'Acceso clientes'}
+                {usuario ? 'Ir a mi panel' : 'Acceso usuarios'}
               </Button>
             </Link>
           ) : (
             <div ref={userMenuRef} style={{ position: 'relative' }}>
-              {/* BOTON DEL USUARIO */}
               <button
                 type="button"
                 onClick={toggleUserMenu}
@@ -994,10 +1017,9 @@ const Navbar = () => {
                   transition: 'all 0.2s ease',
                 }}
               >
-                {/* AVATAR CON FOTO DE PERFIL MÁS GRANDE */}
                 <div
                   style={{
-                    background: usuario?.foto_perfil_url ? 'transparent' : 'var(--color-primary)', // Usamos foto_perfil_url
+                    background: usuario?.foto_perfil_url ? 'transparent' : 'var(--color-primary)',
                     color: 'white',
                     width: '40px',
                     height: '40px',
@@ -1023,7 +1045,6 @@ const Navbar = () => {
                   )}
                 </div>
 
-                {/* NOMBRE DEL USUARIO */}
                 <span
                   style={{
                     fontSize: '14px',
@@ -1045,7 +1066,6 @@ const Navbar = () => {
                 />
               </button>
 
-              {/* MENU DESPLEGABLE DEL USUARIO */}
               {isUserOpen && (
                 <div
                   style={{
@@ -1085,8 +1105,6 @@ const Navbar = () => {
                   </>
                 )}
 
-
-                  {/* PERFIL */}
                   <Link
                     to={`${basePath}/perfil`}
                     style={linkStyle(`${basePath}/perfil`)}
@@ -1116,7 +1134,6 @@ const Navbar = () => {
                     }}
                   />
 
-                  {/* CERRAR SESION */}
                   <button
                     type="button"
                     onClick={handleLogout}

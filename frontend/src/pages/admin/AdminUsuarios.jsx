@@ -1,26 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-
 import {
-    Users,
-    UserCheck,
-    UserMinus,
-    ShieldAlert,
-    Eye,
-    RefreshCw
+    Users, UserCheck, UserMinus, ShieldAlert, Eye, RefreshCw, Plane, Check, 
+    Power, Settings, Shield, UserCog, Link as LinkIcon, ChevronDown, ChevronUp
 } from 'lucide-react';
 
-import {
-    Button,
-    SearchBar,
-    Select,
-    Badge,
-    Modal,
-    Tabs
-} from '../../components/ui';
-
+import { Button, SearchBar, Select, Badge, Modal, Tabs } from '../../components/ui';
 import { listarUsuarios } from '../../api/usuariosService';
 import { useSesion } from '../../hooks/useSesion';
-import { PERMISOS } from '../../config/permisos';
+import { PERMISOS, obtenerEtiquetaPermiso } from '../../config/permisos';
 
 import FormularioEmpleado from '../../components/admin/FormularioEmpleado';
 import FormularioEdicionUsuario from '../../components/admin/FormularioEdicionUsuario';
@@ -30,80 +17,34 @@ import PermisosUsuarioModal from '../../components/admin/PermisosUsuarioModal';
 import PerfilesUsuarioModal from '../../components/admin/PerfilesUsuarioModal';
 import ActivacionUsuarioModal from '../../components/admin/ActivacionUsuarioModal';
 
+const ESTADOS = { A: 'Activo', I: 'Inactivo', S: 'Suspendido', B: 'Bloqueado' };
+const COLORES = { A: 'success', I: 'warning', S: 'warning', B: 'warning' };
 
-const ESTADOS = {
-    A: 'Activo',
-    I: 'Inactivo',
-    S: 'Suspendido',
-    B: 'Bloqueado'
-};
-
-const COLORES = {
-    A: 'success',
-    I: 'warning',
-    S: 'warning',
-    B: 'warning'
-};
-
-const estiloTarjeta = {
-    padding: '20px',
-    backgroundColor: 'var(--white)',
-    border: '1px solid var(--light-gray)',
-    borderRadius: '8px'
-};
-
-const estiloCelda = {
-    padding: '16px',
-    textAlign: 'left',
-    borderBottom: '1px solid var(--light-gray)',
-    fontSize: '14px'
-};
+const estiloTarjeta = { padding: '20px', backgroundColor: 'var(--white)', border: '1px solid var(--light-gray)', borderRadius: '8px' };
+const estiloCelda = { padding: '16px', textAlign: 'center', borderBottom: '1px solid var(--light-gray)', fontSize: '14px' };
 
 function Indicador({ titulo, cantidad, Icono }) {
-
+    const IconComponent = Icono;
     return (
         <div style={estiloTarjeta}>
-            <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                color: 'var(--text-light)'
-            }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-light)' }}>
                 <span>{titulo}</span>
-                <Icono size={20} />
+                {IconComponent && <IconComponent size={20} />}
             </div>
-
-            <h2 style={{
-                margin: '12px 0 0',
-                fontSize: '30px',
-                fontWeight: '800',
-
-                color: 'var(--color-dark)'
-            }}>
-                {cantidad}
-            </h2>
+            <h2 style={{ margin: '12px 0 0', fontSize: '30px', fontWeight: '800', color: 'var(--color-dark)' }}>{cantidad}</h2>
         </div>
     );
 }
 
 function EstadoUsuario({ estado }) {
-
-    return (
-        <Badge
-            text={ESTADOS[estado] || estado}
-            color={COLORES[estado] || 'info'}
-        />
-    );
+    return <Badge text={ESTADOS[estado] || estado} color={COLORES[estado] || 'info'} />;
 }
 
 export default function AdminUsuarios() {
-
-    const {
-        usuario: usuarioSesion,
-        tienePermiso
-    } = useSesion();
+    const { usuario: usuarioSesion, tienePermiso } = useSesion();
 
     const [usuarios, setUsuarios] = useState([]);
+    const [solicitudesPiloto, setSolicitudesPiloto] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState('');
     const [recarga, setRecarga] = useState(0);
@@ -112,781 +53,376 @@ export default function AdminUsuarios() {
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [rolFilter, setRolFilter] = useState('ALL');
+    const [procesandoSolicitud, setProcesandoSolicitud] = useState(false);
 
     const [selectedUser, setSelectedUser] = useState(null);
-
     const [usuarioRoles, setUsuarioRoles] = useState(null);
-
     const [usuarioPermisos, setUsuarioPermisos] = useState(null);
-
     const [usuarioPerfiles, setUsuarioPerfiles] = useState(null);
-
     const [usuarioActivacion, setUsuarioActivacion] = useState(null);
-
-    function perfilesActualizados() {
-        setUsuarioPerfiles(null);
-        setMensaje('Perfil actualizado correctamente.');
-        setRecarga(n => n + 1);
-    }
-
-    const puedeAsignarRoles = tienePermiso(
-        PERMISOS.ASIGNAR_ROLES
-    ) && tienePermiso(
-        PERMISOS.CONSULTAR_ROLES
-    );
-
-    function rolesActualizados(usuario) {
-
-        setUsuarioRoles(null);
-        setSelectedUser(null);
-
-        setMensaje(
-            `Roles actualizados correctamente. ID: ${usuario.id}`
-        );
-
-        setRecarga(n => n + 1);
-    }
-
     const [usuarioEdicion, setUsuarioEdicion] = useState(null);
-
     const [usuarioEstado, setUsuarioEstado] = useState(null);
-
-    const puedeGestionarEstado = tienePermiso(
-        PERMISOS.GESTIONAR_ESTADOS
-    );
-
-    function estadoActualizado(usuario) {
-
-        setUsuarioEstado(null);
-        setSelectedUser(null);
-
-        setMensaje(
-            `Estado actualizado correctamente. ID: ${usuario.id}`
-        );
-
-        setRecarga(n => n + 1);
-    }
-
-
-    const puedeEditar = tienePermiso(
-        PERMISOS.EDITAR_USUARIOS
-    );
-
-    function usuarioActualizado(usuario) {
-
-        setUsuarioEdicion(null);
-        setSelectedUser(null);
-
-        setMensaje(
-            `Usuario actualizado correctamente. ID: ${usuario.id}`
-        );
-
-        setRecarga(n => n + 1);
-    }
-
-
     const [mostrarRegistro, setMostrarRegistro] = useState(false);
     const [mensaje, setMensaje] = useState('');
 
-    const puedeRegistrar = tienePermiso(
-        PERMISOS.REGISTRAR_USUARIOS
-    );
+    const [permisosModalOpen, setPermisosModalOpen] = useState(false);
+    const [permisosDetallados, setPermisosDetallados] = useState([]);
+    const [cargandoPermisos, setCargandoPermisos] = useState(false);
+    const [acordeonAbierto, setAcordeonAbierto] = useState(null);
 
-    function empleadoRegistrado(empleado) {
+    const puedeAsignarRoles = tienePermiso(PERMISOS.ASIGNAR_ROLES) && tienePermiso(PERMISOS.CONSULTAR_ROLES);
+    const puedeGestionarEstado = tienePermiso(PERMISOS.GESTIONAR_ESTADOS);
+    const puedeEditar = tienePermiso(PERMISOS.EDITAR_USUARIOS);
+    const puedeRegistrar = tienePermiso(PERMISOS.REGISTRAR_USUARIOS);
+    const puedeConsultar = tienePermiso(PERMISOS.CONSULTAR_USUARIOS);
 
-        setMostrarRegistro(false);
-
-        setMensaje(
-            `Empleado registrado correctamente. ID: ${empleado.id}`
-        );
-
-        setActiveTab(0);
-        setSearchTerm('');
-        setStatusFilter('ALL');
-        setRolFilter('ALL');
+    function actualizarVista(nuevoMensaje) {
+        setMensaje(nuevoMensaje);
+        setSelectedUser(null);
         setRecarga(n => n + 1);
     }
 
-
-    const puedeConsultar = tienePermiso(
-        PERMISOS.CONSULTAR_USUARIOS
-    );
-
     useEffect(() => {
-
-        if (!puedeConsultar) {
-            setUsuarios([]);
-            setCargando(false);
-            return;
-        }
-
+        if (!puedeConsultar) return;
         const controller = new AbortController();
 
-        async function cargarUsuarios() {
-
+        async function cargarDatos() {
             setCargando(true);
             setError('');
-            setUsuarios([]);
-            setSelectedUser(null);
-
             try {
+                const token = localStorage.getItem('access_token');
+                const headers = { 'Authorization': `Bearer ${token}` };
+                const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
-                const datos = await listarUsuarios(
-                    { ordering: '-id' },
-                    controller.signal
-                );
+                const datos = await listarUsuarios({ ordering: '-id' }, controller.signal);
+                if (controller.signal.aborted) return;
 
-                if (controller.signal.aborted) {
-                    return;
+                setUsuarios(Array.isArray(datos) ? datos : (datos.results || []));
+
+                const resSolicitudes = await fetch(`${API_URL}/gestion/solicitudes-piloto/`, { headers, signal: controller.signal });
+                if (resSolicitudes.ok) {
+                    setSolicitudesPiloto(await resSolicitudes.json());
                 }
-
-                if (Array.isArray(datos)) {
-
-                    setUsuarios(datos);
-
-                } else if (
-                    Array.isArray(datos.results)
-                    && !datos.next
-                ) {
-
-                    setUsuarios(datos.results);
-
-                } else {
-
-                    throw new Error(
-                        'La respuesta requiere soporte de paginacion.'
-                    );
-                }
-
             } catch (err) {
-
-                if (controller.signal.aborted) {
-                    return;
-                }
-
-                setError(
-                    err.response?.data?.detail
-                    || err.message
-                    || 'No fue posible cargar los usuarios.'
-                );
-
+                if (!controller.signal.aborted) setError(err.message || 'Error al cargar datos.');
             } finally {
-
-                if (!controller.signal.aborted) {
-                    setCargando(false);
-                }
+                if (!controller.signal.aborted) setCargando(false);
             }
         }
-
-        cargarUsuarios();
-
+        cargarDatos();
         return () => controller.abort();
-
     }, [recarga, puedeConsultar]);
 
-    const esInterno = (usuario) => {
-
-        return (
-            usuario.perfiles?.includes('empleado')
-            || usuario.roles?.some(
-                rol => rol !== 'Cliente'
-            )
-        );
-    };
-
     const esCliente = (usuario) => {
-
-        return (
-            usuario.roles?.includes('Cliente')
-            || usuario.perfiles?.includes('cliente')
-        );
+        const roles = usuario.roles || [];
+        return roles.includes('Cliente') && !roles.some(r => ['Piloto', 'Tecnico', 'Vendedor', 'Administrador'].includes(r)) && !usuario.perfiles?.includes('empleado');
     };
+    const esPiloto = (usuario) => usuario.roles?.includes('Piloto');
+    const esTecnico = (usuario) => usuario.roles?.includes('Tecnico');
+    const esInterno = (usuario) => !esCliente(usuario);
 
-    const rolesDisponibles = useMemo(() => {
-
-        return [...new Set(
-            usuarios.flatMap(
-                usuario => usuario.roles || []
-            )
-        )].sort();
-
-    }, [usuarios]);
+    const rolesDisponibles = useMemo(() => [...new Set(usuarios.flatMap(u => u.roles || []))].sort(), [usuarios]);
+    const esSolicitudesTab = activeTab === 5;
 
     const filtrados = useMemo(() => {
-
+        if (esSolicitudesTab) return [];
         const texto = searchTerm.trim().toLowerCase();
-
-        return usuarios.filter(usuario => {
-
-            if (activeTab === 1 && !esInterno(usuario)) {
-                return false;
-            }
-
-            if (activeTab === 2 && !esCliente(usuario)) {
-                return false;
-            }
-
-            if (
-                statusFilter !== 'ALL'
-                && usuario.estado_cuenta !== statusFilter
-            ) {
-                return false;
-            }
-
-            if (
-                rolFilter !== 'ALL'
-                && !usuario.roles?.includes(rolFilter)
-            ) {
-                return false;
-            }
-
-            const contenido = [
-                usuario.nombre_completo,
-                usuario.first_name,
-                usuario.last_name,
-                usuario.email,
-                usuario.no_identificacion
-            ].join(' ').toLowerCase();
-
-            return contenido.includes(texto);
-
+        return usuarios.filter(u => {
+            if (activeTab === 1 && !esCliente(u)) return false;
+            if (activeTab === 2 && !esPiloto(u)) return false;
+            if (activeTab === 3 && !esTecnico(u)) return false;
+            if (activeTab === 4 && !esInterno(u)) return false;
+            if (statusFilter !== 'ALL' && u.estado_cuenta !== statusFilter) return false;
+            if (rolFilter !== 'ALL' && !u.roles?.includes(rolFilter)) return false;
+            return [u.nombre_completo, u.first_name, u.last_name, u.email, u.no_identificacion].join(' ').toLowerCase().includes(texto);
         });
+    }, [usuarios, activeTab, searchTerm, statusFilter, rolFilter, esSolicitudesTab]);
 
-    }, [
-        usuarios,
-        activeTab,
-        searchTerm,
-        statusFilter,
-        rolFilter
-    ]);
+    const totalActivos = usuarios.filter(u => u.estado_cuenta === 'A').length;
+    const totalInactivos = usuarios.filter(u => u.estado_cuenta === 'I').length;
+    const totalRestringidos = usuarios.filter(u => ['S', 'B'].includes(u.estado_cuenta)).length;
 
-    const totalActivos = usuarios.filter(
-        u => u.estado_cuenta === 'A'
-    ).length;
+    const handleAprobarSolicitud = async (solicitudId) => {
+        setProcesandoSolicitud(true);
+        try {
+            const token = localStorage.getItem('access_token');
+            const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+            const res = await fetch(`${API_URL}/gestion/solicitudes-piloto/${solicitudId}/aprobar/`, {
+                method: 'PATCH',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) throw new Error((await res.json()).detail || 'Error al aprobar.');
+            actualizarVista('¡Usuario convertido a Piloto exitosamente!');
+        } catch (err) { setError(err.message); } finally { setProcesandoSolicitud(false); }
+    };
 
-    const totalInactivos = usuarios.filter(
-        u => u.estado_cuenta === 'I'
-    ).length;
+    const handleVerPermisos = async (usuario) => {
+        setCargandoPermisos(true);
+        setPermisosModalOpen(true);
+        setPermisosDetallados([]);
+        setAcordeonAbierto(null);
 
-    const totalRestringidos = usuarios.filter(
-        u => ['S', 'B'].includes(u.estado_cuenta)
-    ).length;
+        try {
+            const token = localStorage.getItem('access_token');
+            const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+            const res = await fetch(`${API_URL}/gestion/usuarios/${usuario.id}/permisos/`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                setPermisosDetallados(data.permisos_efectivos || []);
+            } else { throw new Error('No se pudieron cargar los permisos.'); }
+        } catch (err) { setError(err.message); } finally { setCargandoPermisos(false); }
+    };
 
-    if (!puedeConsultar) {
+    const permisosAgrupados = useMemo(() => {
+        const grupos = {};
+        permisosDetallados.forEach(p => {
+            const [modulo, codename] = p.split('.');
+            if (!grupos[modulo]) grupos[modulo] = [];
+            grupos[modulo].push(codename);
+        });
+        return grupos;
+    }, [permisosDetallados]);
 
-        return (
-            <div style={{ padding: '32px' }}>
-                No tienes permiso para consultar usuarios.
-            </div>
-        );
-    }
+    if (!puedeConsultar) return <div style={{ padding: '32px' }}>No tienes permiso para consultar usuarios.</div>;
+
+    const tabsConfig = [
+        `Todos (${usuarios.length})`,
+        `Clientes (${usuarios.filter(esCliente).length})`,
+        `Pilotos (${usuarios.filter(esPiloto).length})`,
+        `Técnicos (${usuarios.filter(esTecnico).length})`,
+        `Internos (${usuarios.filter(esInterno).length})`,
+        <span key="sol" style={{ display: 'flex', alignItems: 'center' }}>
+            Solicitudes {solicitudesPiloto.length > 0 && <span style={{ backgroundColor: '#dc2626', color: 'white', borderRadius: '12px', padding: '2px 8px', fontSize: '11px', fontWeight: 'bold', marginLeft: '8px' }}>{solicitudesPiloto.length}</span>}
+        </span>
+    ];
 
     return (
-
-        <div style={{
-            padding: '32px',
-            width: '100%',
-            boxSizing: 'border-box',
-            color: 'var(--color-dark)',
-            backgroundColor: 'var(--bg-color)'
-        }}>
-
-            <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '16px',
-                marginBottom: '24px'
-            }}>
-
+        <div style={{ padding: '32px', width: '100%', boxSizing: 'border-box', color: 'var(--color-dark)', backgroundColor: 'var(--bg-color)' }}>
+            
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
                 <div>
-                    <h1 style={{ margin: 0 }}>
-                        Gestión de usuarios
-                    </h1>
-
-                    <p style={{ color: 'var(--text-light)' }}>
-                        Administración de cuentas y accesos.
-                    </p>
+                    <h1 style={{ margin: 0 }}>Gestión de usuarios</h1>
+                    <p style={{ color: 'var(--text-light)' }}>Administración de cuentas y accesos.</p>
                 </div>
-
-
-                <div style={{
-                    display: 'flex',
-                    gap: '12px',
-                    flexWrap: 'wrap'
-                }}>
-
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                     {puedeRegistrar && (
-                        <Button
-                            variant="primary"
-                            onClick={() => {
-                                setMensaje('');
-                                setMostrarRegistro(true);
-                            }}
-                        >
+                        <Button variant="primary" onClick={() => { setMensaje(''); setMostrarRegistro(true); }}>
                             + Registrar empleado
                         </Button>
                     )}
-
-                <Button
-                    variant="outline-dark"
-                    onClick={() => setRecarga(n => n + 1)}
-                    disabled={cargando}
-                >
-                    <RefreshCw size={16} />
-                    Actualizar
-                </Button>
-
+                    <Button variant="outline-dark" onClick={() => setRecarga(n => n + 1)} disabled={cargando}>
+                        <RefreshCw size={16} /> Actualizar
+                    </Button>
                 </div>
-
-
             </div>
 
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns:
-                    'repeat(auto-fit, minmax(180px, 1fr))',
-                gap: '16px',
-                marginBottom: '28px'
-            }}>
-
-                <Indicador
-                    titulo="Usuarios registrados"
-                    cantidad={cargando || error ? '—' : usuarios.length}
-                    Icono={Users}
-                />
-
-                <Indicador
-                    titulo="Cuentas activas"
-                    cantidad={cargando || error ? '—' : totalActivos}
-                    Icono={UserCheck}
-                />
-
-                <Indicador
-                    titulo="Cuentas inactivas"
-                    cantidad={cargando || error ? '—' : totalInactivos}
-                    Icono={UserMinus}
-                />
-
-                <Indicador
-                    titulo="Suspendidas o bloqueadas"
-                    cantidad={cargando || error ? '—' : totalRestringidos}
-                    Icono={ShieldAlert}
-                />
-
+            {/* Indicadores */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '28px' }}>
+                <Indicador titulo="Usuarios registrados" cantidad={cargando || error ? '—' : usuarios.length} Icono={Users} />
+                <Indicador titulo="Cuentas activas" cantidad={cargando || error ? '—' : totalActivos} Icono={UserCheck} />
+                <Indicador titulo="Cuentas inactivas" cantidad={cargando || error ? '—' : totalInactivos} Icono={UserMinus} />
+                <Indicador titulo="Suspendidas o bloqueadas" cantidad={cargando || error ? '—' : totalRestringidos} Icono={ShieldAlert} />
             </div>
 
-            <Tabs
-                tabs={[
-                    `Todos (${usuarios.length})`,
-                    `Usuarios internos (${usuarios.filter(esInterno).length})`,
-                    `Clientes (${usuarios.filter(esCliente).length})`
-                ]}
-                activeTab={activeTab}
-                onChange={setActiveTab}
-            />
+            <Tabs tabs={tabsConfig} activeTab={activeTab} onChange={setActiveTab} />
 
-            <div style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '16px',
-                margin: '24px 0'
-            }}>
-
-                <div style={{ flex: 1, minWidth: '220px' }}>
-                    <SearchBar
-                        placeholder="Nombre, correo o identificación..."
-                        value={searchTerm}
-                        onChange={e => setSearchTerm(e.target.value)}
-                    />
-                </div>
-
-                <Select
-                    value={statusFilter}
-                    onChange={e => setStatusFilter(e.target.value)}
-                    options={[
-                        { value: 'ALL', label: 'Todos los estados' },
-                        { value: 'A', label: 'Activos' },
-                        { value: 'I', label: 'Inactivos' },
-                        { value: 'S', label: 'Suspendidos' },
-                        { value: 'B', label: 'Bloqueados' }
-                    ]}
-                />
-
-                <Select
-                    value={rolFilter}
-                    onChange={e => setRolFilter(e.target.value)}
-                    options={[
+            {/* Filtros */}
+            {!esSolicitudesTab && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', margin: '24px 0' }}>
+                    <div style={{ flex: 1, minWidth: '220px' }}>
+                        <SearchBar placeholder="Nombre, correo o identificación..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+                    </div>
+                    <Select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} options={[
+                        { value: 'ALL', label: 'Todos los estados' }, { value: 'A', label: 'Activos' },
+                        { value: 'I', label: 'Inactivos' }, { value: 'S', label: 'Suspendidos' }, { value: 'B', label: 'Bloqueados' }
+                    ]} />
+                    <Select value={rolFilter} onChange={e => setRolFilter(e.target.value)} options={[
                         { value: 'ALL', label: 'Todos los roles' },
-                        ...rolesDisponibles.map(rol => ({
-                            value: rol,
-                            label: rol
-                        }))
-                    ]}
-                />
-
-            </div>
-
-            {mensaje && (
-                <p role="status" style={{
-                    color: 'var(--color-success)',
-                    padding: '12px'
-                }}>
-                    {mensaje}
-                </p>
+                        ...rolesDisponibles.map(rol => ({ value: rol, label: rol }))
+                    ]} />
+                </div>
             )}
 
-            {error && (
-                <p role="alert" style={{ color: '#dc2626' }}>
-                    {error}
-                </p>
-            )}
+            {mensaje && <p role="status" style={{ color: 'var(--color-success)', padding: '12px', fontWeight: 'bold', textAlign: 'center' }}>{mensaje}</p>}
+            {error && <p role="alert" style={{ color: '#dc2626', padding: '12px', fontWeight: 'bold', textAlign: 'center' }}>{error}</p>}
 
-            <div style={{
-                ...estiloTarjeta,
-                padding: 0,
-                overflowX: 'auto'
-            }}>
-
-                <table style={{
-                    width: '100%',
-                    borderCollapse: 'collapse',
-                    minWidth: '750px'
-                }}>
-
-                    <thead style={{
-                        backgroundColor: 'var(--bg-color)'
-                    }}>
-
-                        <tr>
-                            {[
-                                'ID',
-                                'Usuario',
-                                'Correo electrónico',
-                                'Roles',
-                                'Estado',
-                                'Acciones'
-                            ].map(titulo => (
-                                <th key={titulo} style={estiloCelda}>
-                                    {titulo}
-                                </th>
+            {/* Tabla Principal */}
+            <div style={{ ...estiloTarjeta, padding: 0, overflowX: 'auto', marginTop: esSolicitudesTab ? '24px' : '0' }}>
+                {!esSolicitudesTab ? (
+                    <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '750px' }}>
+                        <thead style={{ backgroundColor: 'var(--bg-color)' }}>
+                            <tr>{['ID', 'Usuario', 'Correo electrónico', 'Roles', 'Estado', 'Acciones'].map(titulo => <th key={titulo} style={estiloCelda}>{titulo}</th>)}</tr>
+                        </thead>
+                        <tbody>
+                            {cargando && <tr><td colSpan={6} style={estiloCelda}>Cargando usuarios...</td></tr>}
+                            {!cargando && !error && filtrados.map(usuario => (
+                                <tr key={usuario.id}>
+                                    <td style={estiloCelda}>{usuario.id}</td>
+                                    <td style={estiloCelda}><strong>{usuario.nombre_completo || `${usuario.first_name} ${usuario.last_name}`}</strong></td>
+                                    <td style={estiloCelda}>{usuario.email}</td>
+                                    <td style={estiloCelda}>{usuario.roles?.join(', ') || 'Sin roles'}</td>
+                                    <td style={estiloCelda}><EstadoUsuario estado={usuario.estado_cuenta} /></td>
+                                    <td style={estiloCelda}>
+                                        <Button variant="outline-dark" size="sm" onClick={() => setSelectedUser(usuario)}>
+                                            <Eye size={14} /> Ver
+                                        </Button>
+                                    </td>
+                                </tr>
                             ))}
-                        </tr>
-
-                    </thead>
-
-                    <tbody>
-
-                        {cargando && (
-                            <tr>
-                                <td colSpan={6} style={estiloCelda}>
-                                    Cargando usuarios...
-                                </td>
-                            </tr>
-                        )}
-
-                        {!cargando && !error && filtrados.map(usuario => (
-
-                            <tr key={usuario.id}>
-
-                                <td style={estiloCelda}>
-                                    {usuario.id}
-                                </td>
-
-                                <td style={estiloCelda}>
-                                    <strong>
-                                        {usuario.nombre_completo
-                                            || `${usuario.first_name} ${usuario.last_name}`}
-                                    </strong>
-                                </td>
-
-                                <td style={estiloCelda}>
-                                    {usuario.email}
-                                </td>
-
-                                <td style={estiloCelda}>
-                                    {usuario.roles?.join(', ')
-                                        || 'Sin roles'}
-                                </td>
-
-                                <td style={estiloCelda}>
-                                    <EstadoUsuario
-                                        estado={usuario.estado_cuenta}
-                                    />
-                                </td>
-
-                                <td style={estiloCelda}>
-                                    <Button
-                                        variant="outline-dark"
-                                        size="sm"
-                                        onClick={() => setSelectedUser(usuario)}
-                                    >
-                                        <Eye size={15} /> Ver
-                                    </Button>
-                                </td>
-
-                            </tr>
-                        ))}
-
-                        {!cargando && !error && filtrados.length === 0 && (
-                            <tr>
-                                <td colSpan={6} style={estiloCelda}>
-                                    No se encontraron usuarios.
-                                </td>
-                            </tr>
-                        )}
-
-                    </tbody>
-
-                </table>
-
+                            {!cargando && !error && filtrados.length === 0 && <tr><td colSpan={6} style={estiloCelda}>No se encontraron usuarios en esta categoría.</td></tr>}
+                        </tbody>
+                    </table>
+                ) : (
+                    <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '750px' }}>
+                        <thead style={{ backgroundColor: 'var(--bg-color)' }}>
+                            <tr>{['Fecha', 'Usuario Solicitante', 'Licencia', 'Certificación', 'Acciones'].map(titulo => <th key={titulo} style={estiloCelda}>{titulo}</th>)}</tr>
+                        </thead>
+                        <tbody>
+                            {cargando && <tr><td colSpan={5} style={estiloCelda}>Cargando solicitudes...</td></tr>}
+                            {!cargando && solicitudesPiloto.map(sol => (
+                                <tr key={sol.id}>
+                                    <td style={estiloCelda}>{sol.fecha_solicitud ? new Date(sol.fecha_solicitud).toLocaleDateString('es-HN') : 'Reciente'}</td>
+                                    <td style={estiloCelda}><strong>{sol.usuario_nombre}</strong><br /><span style={{ fontSize: '12px', color: 'var(--text-light)' }}>{sol.usuario_email}</span></td>
+                                    <td style={estiloCelda}>{sol.numero_licencia_aeronautica}</td>
+                                    <td style={estiloCelda}>{sol.tipo_certificacion || 'N/A'}</td>
+                                    <td style={estiloCelda}>
+                                        <Button variant="primary" size="sm" onClick={() => handleAprobarSolicitud(sol.id)} disabled={procesandoSolicitud}>
+                                            <Check size={14} /> {procesandoSolicitud ? 'Aprobando...' : 'Aprobar Piloto'}
+                                        </Button>
+                                    </td>
+                                </tr>
+                            ))}
+                            {!cargando && solicitudesPiloto.length === 0 && <tr><td colSpan={5} style={estiloCelda}>No hay solicitudes de piloto pendientes.</td></tr>}
+                        </tbody>
+                    </table>
+                )}
             </div>
 
-            {mostrarRegistro && puedeRegistrar && (
-                <FormularioEmpleado
-                    onClose={() => setMostrarRegistro(false)}
-                    onRegistrado={empleadoRegistrado}
-                />
-            )}
+            {/* Modales Auxiliares */}
+            {mostrarRegistro && puedeRegistrar && <FormularioEmpleado onClose={() => setMostrarRegistro(false)} onRegistrado={() => actualizarVista('Empleado registrado correctamente.')} />}
+            {usuarioEstado && puedeGestionarEstado && <FormularioEstadoUsuario usuario={usuarioEstado} onClose={() => setUsuarioEstado(null)} onActualizado={(u) => actualizarVista(`Estado actualizado. ID: ${u.id}`)} />}
+            {usuarioEdicion && puedeEditar && <FormularioEdicionUsuario usuario={usuarioEdicion} onClose={() => setUsuarioEdicion(null)} onActualizado={(u) => actualizarVista(`Usuario actualizado. ID: ${u.id}`)} />}
+            {usuarioActivacion && <ActivacionUsuarioModal usuario={usuarioActivacion} onClose={() => setUsuarioActivacion(null)} />}
+            {usuarioPerfiles && <PerfilesUsuarioModal usuario={usuarioPerfiles} onClose={() => setUsuarioPerfiles(null)} onActualizado={() => actualizarVista('Perfil actualizado correctamente.')} />}
+            {usuarioRoles && <AsignacionRolesModal usuario={usuarioRoles} onClose={() => setUsuarioRoles(null)} onActualizado={(u) => actualizarVista(`Roles actualizados. ID: ${u.id}`)} />}
+            {usuarioPermisos && <PermisosUsuarioModal usuario={usuarioPermisos} onClose={() => setUsuarioPermisos(null)} />}
 
-            {usuarioEstado && puedeGestionarEstado && (
-                <FormularioEstadoUsuario
-                    usuario={usuarioEstado}
-                    onClose={() => setUsuarioEstado(null)}
-                    onActualizado={estadoActualizado}
-                />
-            )}
-
-            {usuarioEdicion && puedeEditar && (
-                <FormularioEdicionUsuario
-                    usuario={usuarioEdicion}
-                    onClose={() => setUsuarioEdicion(null)}
-                    onActualizado={usuarioActualizado}
-                />
-            )}
-
-            {usuarioActivacion && (
-                <ActivacionUsuarioModal
-                    usuario={usuarioActivacion}
-                    onClose={() => setUsuarioActivacion(null)}
-                />
-            )}
-
-            {usuarioPerfiles && (
-                <PerfilesUsuarioModal
-                    usuario={usuarioPerfiles}
-                    onClose={() => setUsuarioPerfiles(null)}
-                    onActualizado={perfilesActualizados}
-                />
-            )}
-
-            {usuarioPermisos && (
-                <PermisosUsuarioModal
-                    usuario={usuarioPermisos}
-                    onClose={() => setUsuarioPermisos(null)}
-                />
-            )}
-
-            {usuarioRoles && (
-                <AsignacionRolesModal
-                    usuario={usuarioRoles}
-                    onClose={() => setUsuarioRoles(null)}
-                    onActualizado={rolesActualizados}
-                />
-            )}
-
-            <Modal
-                isOpen={Boolean(selectedUser)}
-                onClose={() => setSelectedUser(null)}
-                title="Información del usuario"
-            >
-
+            {/* MODAL PRINCIPAL DE INFORMACIÓN DEL USUARIO */}
+            <Modal isOpen={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title="Información del usuario">
                 {selectedUser && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                        
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                            <div>
+                                <h3 style={{ margin: '0 0 4px 0' }}>{selectedUser.nombre_completo}</h3>
+                                <p style={{ margin: 0, color: 'var(--text-light)', fontSize: '14px' }}>{selectedUser.email}</p>
+                                <p style={{ margin: '4px 0 0 0', color: 'var(--text-light)', fontSize: '14px' }}>ID: {selectedUser.no_identificacion}</p>
+                            </div>
+                            <EstadoUsuario estado={selectedUser.estado_cuenta} />
+                        </div>
 
-                    <div style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '12px'
-                    }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '14px', padding: '16px', backgroundColor: 'var(--bg-color)', borderRadius: '8px' }}>
+                            <div>
+                                <span style={{ fontWeight: 'bold', color: 'var(--color-dark)', display: 'block', marginBottom: '4px' }}>Roles:</span>
+                                <span style={{ color: 'var(--text-light)' }}>{selectedUser.roles?.join(', ') || 'Sin roles'}</span>
+                            </div>
+                            <div>
+                                <span style={{ fontWeight: 'bold', color: 'var(--color-dark)', display: 'block', marginBottom: '4px' }}>Perfiles:</span>
+                                <span style={{ color: 'var(--text-light)' }}>{selectedUser.perfiles?.join(', ') || 'Sin perfiles'}</span>
+                            </div>
+                        </div>
 
-                        <h3>{selectedUser.nombre_completo}</h3>
-
-                        <EstadoUsuario
-                            estado={selectedUser.estado_cuenta}
-                        />
-
-                        <p><strong>ID:</strong> {selectedUser.id}</p>
-
-                        <p>
-                            <strong>Correo:</strong> {selectedUser.email}
-                        </p>
-
-                        <p>
-                            <strong>Identificación:</strong>{' '}
-                            {selectedUser.no_identificacion}
-                        </p>
-
-                        <p>
-                            <strong>Teléfono:</strong>{' '}
-                            {selectedUser.telefono || 'No registrado'}
-                        </p>
-
-                        <p>
-                            <strong>Fecha de nacimiento:</strong>{' '}
-                            {selectedUser.fecha_nacimiento || 'No registrada'}
-                        </p>
-
-                        <p>
-                            <strong>Roles:</strong>{' '}
-                            {selectedUser.roles?.join(', ') || 'Sin roles'}
-                        </p>
-
-                        <p>
-                            <strong>Perfiles:</strong>{' '}
-                            {selectedUser.perfiles?.join(', ') || 'Sin perfiles'}
-                        </p>
-
-                        <p>
-                            <strong>Fecha de registro:</strong>{' '}
-                            {selectedUser.date_joined
-                                ? new Date(selectedUser.date_joined)
-                                    .toLocaleDateString('es-HN')
-                                : 'No registrada'}
-                        </p>
-
-                        {selectedUser.perfil_empleado && (
-
-                            <section style={{
-                                padding: '16px',
-                                backgroundColor: 'var(--bg-color)',
-                                borderRadius: '6px'
-                            }}>
-
-                                <h3>Información laboral</h3>
-
-                                <p>
-                                    <strong>Código:</strong>{' '}
-                                    {selectedUser.perfil_empleado.codigo_empleado}
-                                </p>
-
-                                <p>
-                                    <strong>Cargo:</strong>{' '}
-                                    {selectedUser.perfil_empleado.cargo}
-                                </p>
-
-                                <p>
-                                    <strong>Fecha de ingreso:</strong>{' '}
-                                    {selectedUser.perfil_empleado.fecha_ingreso}
-                                </p>
-
-                            </section>
-                        )}
-
-                        {puedeEditar && (
-                            <Button
-                                variant="primary"
-                                onClick={() => {
-                                    setUsuarioEdicion(selectedUser);
-                                    setSelectedUser(null);
-                                }}
-                            >
-                                Editar información
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                            {puedeEditar && (
+                                <Button variant="primary" onClick={() => { setUsuarioEdicion(selectedUser); setSelectedUser(null); }} style={{ padding: '12px', fontSize: '15px' }}>
+                                    Editar Información
+                                </Button>
+                            )}
+                            {puedeGestionarEstado && selectedUser.id !== usuarioSesion?.id && (
+                                <Button variant="outline-dark" onClick={() => { setUsuarioEstado(selectedUser); setSelectedUser(null); }} style={{ padding: '12px', fontSize: '15px' }}>
+                                    <Power size={18} /> {selectedUser.estado_cuenta === 'A' ? 'Desactivar Cuenta' : 'Activar Cuenta'}
+                                </Button>
+                            )}
+                            {puedeAsignarRoles && selectedUser.id !== usuarioSesion?.id && !selectedUser.roles?.includes('Administrador') && (
+                                <Button variant="outline-dark" onClick={() => { setUsuarioRoles(selectedUser); setSelectedUser(null); }} style={{ padding: '12px', fontSize: '15px' }}>
+                                    <Shield size={18} /> Asignar Roles
+                                </Button>
+                            )}
+                            {usuarioSesion?.is_superuser === true && (
+                                <Button variant="outline-dark" onClick={() => { setUsuarioPerfiles(selectedUser); setSelectedUser(null); }} style={{ padding: '12px', fontSize: '15px' }}>
+                                    <UserCog size={18} /> Gestionar Perfiles
+                                </Button>
+                            )}
+                            <Button variant="outline-dark" onClick={() => handleVerPermisos(selectedUser)} style={{ padding: '12px', fontSize: '15px' }}>
+                                <Settings size={18} /> Ver permisos
                             </Button>
-                        )}
-
-                        {puedeConsultar && (
-
-                            <Button
-                                variant="outline-dark"
-                                onClick={() => {
-                                    setUsuarioPermisos(selectedUser);
-                                    setSelectedUser(null);
-                                }}
-                            >
-                                Consultar permisos
-                            </Button>
-
-                        )}
-
-                        {usuarioSesion?.is_superuser === true && (
-
-                            <Button
-                                variant="outline-dark"
-                                onClick={() => {
-                                    setUsuarioPerfiles(selectedUser);
-                                    setSelectedUser(null);
-                                }}
-                            >
-                                Gestionar perfiles
-                            </Button>
-
-                        )}
-
-                        {usuarioSesion?.is_superuser === true
-                            && selectedUser.estado_cuenta === 'I'
-                            && selectedUser.roles?.length > 0
-                            && !selectedUser.roles.includes('Administrador')
-                            && selectedUser.id !== usuarioSesion?.id
-                            && (
-
-                            <Button
-                                variant="primary"
-                                onClick={() => {
-                                    setUsuarioActivacion(selectedUser);
-                                    setSelectedUser(null);
-                                }}
-                            >
-                                Generar enlace de activaci\u00f3n
-                            </Button>
-
-                        )}
-
-                        {puedeAsignarRoles
-                            && selectedUser.id !== usuarioSesion?.id
-                            && !selectedUser.roles?.includes('Administrador')
-                            && (
-
-                            <Button
-                                variant="outline-dark"
-                                onClick={() => {
-                                    setUsuarioRoles(selectedUser);
-                                    setSelectedUser(null);
-                                }}
-                            >
-                                Asignar roles
-                            </Button>
-
-                        )}
-
-                        {puedeGestionarEstado
-                            && selectedUser.id !== usuarioSesion?.id
-                            && (
-
-                            <Button
-                                variant="outline-dark"
-                                onClick={() => {
-                                    setUsuarioEstado(selectedUser);
-                                    setSelectedUser(null);
-                                }}
-                            >
-                                Gestionar estado
-                            </Button>
-
-                        )}
-
-                        <Button
-                            variant="outline-dark"
-                            onClick={() => setSelectedUser(null)}
-                        >
-                            Cerrar
+                            {usuarioSesion?.is_superuser === true && selectedUser.estado_cuenta === 'I' && selectedUser.roles?.length > 0 && !selectedUser.roles.includes('Administrador') && selectedUser.id !== usuarioSesion?.id && (
+                                <Button variant="outline-dark" onClick={() => { setUsuarioActivacion(selectedUser); setSelectedUser(null); }} style={{ padding: '12px', fontSize: '15px' }}>
+                                    <LinkIcon size={18} /> Enlace Activación
+                                </Button>
+                            )}
+                        </div>
+                        
+                        <Button variant="outline-dark" onClick={() => setSelectedUser(null)} style={{ marginTop: '10px', padding: '12px', fontSize: '15px' }}>
+                            Cerrar Ventana
                         </Button>
-
                     </div>
                 )}
-
             </Modal>
 
+            {/* MODAL DE PERMISOS (ACORDEÓN) */}
+            <Modal isOpen={permisosModalOpen} onClose={() => setPermisosModalOpen(false)} title="Permisos efectivos">
+                {cargandoPermisos ? (
+                    <p style={{ textAlign: 'center', margin: 0 }}>Cargando permisos...</p>
+                ) : permisosDetallados.length === 0 ? (
+                    <p style={{ textAlign: 'center', margin: 0, color: 'var(--text-light)' }}>Este usuario no tiene permisos asignados.</p>
+                ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {Object.entries(permisosAgrupados).map(([modulo, lista], index) => {
+                            const isOpen = acordeonAbierto === index;
+                            return (
+                                <div key={modulo} style={{ border: '1px solid var(--light-gray)', borderRadius: '8px', overflow: 'hidden' }}>
+                                    <button 
+                                        onClick={() => setAcordeonAbierto(isOpen ? null : index)}
+                                        style={{
+                                            width: '100%', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                                            backgroundColor: isOpen ? 'var(--color-primary)' : 'var(--bg-color)',
+                                            color: isOpen ? 'var(--white)' : 'var(--color-dark)',
+                                            border: 'none', cursor: 'pointer', fontSize: '15px', fontWeight: 'bold', transition: 'all 0.2s'
+                                        }}
+                                    >
+                                        <span style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>{modulo}</span>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                            <span style={{ backgroundColor: isOpen ? 'rgba(255,255,255,0.2)' : 'var(--white)', padding: '4px 8px', borderRadius: '12px', fontSize: '12px' }}>
+                                                {lista.length}
+                                            </span>
+                                            {isOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                                        </div>
+                                    </button>
+                                    
+                                    {isOpen && (
+                                        <div style={{ padding: '16px', backgroundColor: 'var(--white)', borderTop: '1px solid var(--light-gray)' }}>
+                                            <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px', color: 'var(--text-light)' }}>
+                                                {lista.map(codename => (
+                                                    <li key={codename}>
+                                                        {obtenerEtiquetaPermiso(`${modulo}.${codename}`)}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+                <Button variant="primary" onClick={() => setPermisosModalOpen(false)} style={{ width: '100%', marginTop: '20px', padding: '14px' }}>
+                    Cerrar
+                </Button>
+            </Modal>
         </div>
     );
 }

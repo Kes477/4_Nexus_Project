@@ -4,10 +4,7 @@ import { Wrench, Cpu, Plane, User, Shield, Zap, Drone, ChevronLeft, ChevronRight
 import { Navbar, Footer } from '../components/layout';
 import { Button } from '../components/ui';
 import { ServiceCard, ProductCard } from '../components/domain/Card';
-import { getProductosLanding } from '../api/droneService';
-
-const DEFAULT_DRONE_IMG =
-    'https://images.unsplash.com/photo-1508614589041-895b88991e3e?q=80&w=600&auto=format&fit=crop';
+import { getProductos } from '../api/droneService';
 
 const formatPrice = (precioDesde) =>
     precioDesde
@@ -23,7 +20,7 @@ const adaptEquipoToProduct = (dron) => ({
     label: 'Equipo',
     category: dron.marca || dron.categoria || 'Dron',
     icon: Drone,
-    image: dron.imagen_principal || DEFAULT_DRONE_IMG,
+    image: dron.imagen_principal,
     price: formatPrice(dron.precio_desde),
     description: dron.descripcion || 'Sin descripción disponible.',
     destacado: dron.es_destacado,
@@ -50,6 +47,18 @@ const adaptSuscripcionToService = (sub, idx) => {
         features: features,
     };
 };
+
+const adaptServicioToProduct = (servicio) => ({
+    id: servicio.id,
+    name: servicio.nombre,
+    label: 'Servicio',
+    category: '',
+    icon: Wrench,
+    image: servicio.imagen_principal,
+    price: formatPrice(servicio.precio_desde),
+    description: servicio.descripcion || 'Sin descripción disponible.',
+    destacado: servicio.es_destacado,
+});
 
 const HERO_IMAGES = [
     "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/Autel_EVO_II_Pro_V3_4_3.png",
@@ -200,13 +209,17 @@ const CatalogoSection = ({
     cargando,
     suscripciones,
     equipos,
+    servicios,
     onCotizar,
     onSuscribir,
+    onServicio,
     onVerTodosSuscripciones,
     onVerTodosEquipos,
+    onVerTodosServicios,
 }) => {
     const suscripcionesRef = useRef(null);
     const equiposRef = useRef(null);
+    const serviciosRef = useRef(null);
 
     const handleScroll = (ref, direction) => {
         if (ref.current) {
@@ -271,9 +284,20 @@ const CatalogoSection = ({
         whiteSpace: 'nowrap',
     };
 
-    const verTodosLabel = pestana === 'subs' ? 'Ver todos los planes' : 'Ver todos los equipos';
-    const verTodosHandler = pestana === 'subs' ? onVerTodosSuscripciones : onVerTodosEquipos;
-    const hayDatos = pestana === 'subs' ? suscripciones.length > 0 : equipos.length > 0;
+    const verTodosLabel =
+        pestana === 'subs' ? 'Ver todos los planes' :
+        pestana === 'equipos' ? 'Ver todos los equipos' :
+        'Ver todos los servicios';
+
+    const verTodosHandler =
+        pestana === 'subs' ? onVerTodosSuscripciones :
+        pestana === 'equipos' ? onVerTodosEquipos :
+        onVerTodosServicios;
+
+    const hayDatos =
+        pestana === 'subs' ? suscripciones.length > 0 :
+        pestana === 'equipos' ? equipos.length > 0 :
+        servicios.length > 0;
 
     return (
         <section id="catalogo" style={{ ...paddingCatalog, background: 'var(--white)', ...scrollAnchorStyle }}>
@@ -306,16 +330,23 @@ const CatalogoSection = ({
                                 <button
                                     className={`tab-btn ${pestana === 'subs' ? 'active' : ''}`}
                                     onClick={() => onPestanaChange('subs')}
-                                    style={{ padding: '12px 30px', fontSize: '15px' }}
+                                    style={{ padding: '12px 26px', fontSize: '15px' }}
                                 >
                                     Suscripciones
                                 </button>
                                 <button
                                     className={`tab-btn ${pestana === 'equipos' ? 'active' : ''}`}
                                     onClick={() => onPestanaChange('equipos')}
-                                    style={{ padding: '12px 30px', fontSize: '15px' }}
+                                    style={{ padding: '12px 26px', fontSize: '15px' }}
                                 >
                                     Equipos
+                                </button>
+                                <button
+                                    className={`tab-btn ${pestana === 'servicios' ? 'active' : ''}`}
+                                    onClick={() => onPestanaChange('servicios')}
+                                    style={{ padding: '12px 26px', fontSize: '15px' }}
+                                >
+                                    Servicios
                                 </button>
                             </div>
 
@@ -369,11 +400,22 @@ const CatalogoSection = ({
                                     </>
                                 )}
 
+                                {pestana === 'servicios' && servicios.length > 4 && (
+                                    <>
+                                        <button className="nav-btn" style={{ ...navButtonStyle, left: '-20px' }} onClick={() => handleScroll(serviciosRef, 'left')}>
+                                            <ChevronLeft size={24} />
+                                        </button>
+                                        <button className="nav-btn" style={{ ...navButtonStyle, right: '-20px' }} onClick={() => handleScroll(serviciosRef, 'right')}>
+                                            <ChevronRight size={24} />
+                                        </button>
+                                    </>
+                                )}
+
                                 {pestana === 'subs' ? (
                                     suscripciones.length > 0 ? (
                                         <div ref={suscripcionesRef} className="carrusel-scroll" style={carruselContainerStyle}>
                                             {suscripciones.map((s) => (
-                                                <div key={s.title} style={carruselItemStyle}>
+                                                <div key={s.id ?? s.title} style={carruselItemStyle}>
                                                     <ServiceCard service={s} onSuscribir={onSuscribir} />
                                                 </div>
                                             ))}
@@ -383,7 +425,7 @@ const CatalogoSection = ({
                                             <p style={{ color: 'var(--text-light)' }}>No hay suscripciones disponibles por el momento.</p>
                                         </div>
                                     )
-                                ) : (
+                                ) : pestana === 'equipos' ? (
                                     equipos.length > 0 ? (
                                         <div ref={equiposRef} className="carrusel-scroll" style={carruselContainerStyle}>
                                             {equipos.map((e) => (
@@ -395,6 +437,20 @@ const CatalogoSection = ({
                                     ) : (
                                         <div style={{ textAlign: 'center', padding: '50px' }}>
                                             <p style={{ color: 'var(--text-light)' }}>No hay equipos disponibles en el catálogo por el momento.</p>
+                                        </div>
+                                    )
+                                ) : (
+                                    servicios.length > 0 ? (
+                                        <div ref={serviciosRef} className="carrusel-scroll" style={carruselContainerStyle}>
+                                            {servicios.map((s) => (
+                                                <div key={s.id} style={carruselItemStyle}>
+                                                    <ProductCard product={s} onCotizar={onServicio} buttonLabel="Cotizar Servicio" />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div style={{ textAlign: 'center', padding: '50px' }}>
+                                            <p style={{ color: 'var(--text-light)' }}>No hay servicios disponibles por el momento.</p>
                                         </div>
                                     )
                                 )}
@@ -458,26 +514,24 @@ const ContactoSection = ({ onContactar }) => (
             </div>
             <div style={{ flex: '1 1 300px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                 <div style={{ position: 'relative', width: '300px', height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {/* Círculos de vibración */}
                     <div className="vibration-ring" style={{ animationDelay: '0s' }}></div>
                     <div className="vibration-ring" style={{ animationDelay: '1s' }}></div>
                     <div className="vibration-ring" style={{ animationDelay: '2s' }}></div>
-                    
-                    {/* Imagen central */}
-                    <div style={{ 
-                        width: '180px', 
-                        height: '180px', 
-                        borderRadius: '50%', 
-                        border: '4px solid var(--white)', 
-                        boxShadow: '0 10px 30px rgba(0,0,0,0.15)', 
-                        overflow: 'hidden', 
+
+                    <div style={{
+                        width: '180px',
+                        height: '180px',
+                        borderRadius: '50%',
+                        border: '4px solid var(--white)',
+                        boxShadow: '0 10px 30px rgba(0,0,0,0.15)',
+                        overflow: 'hidden',
                         zIndex: 2,
                         position: 'relative'
                     }}>
-                        <img 
-                            src="https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/imagen_circular.png" 
-                            alt="Imagen circular" 
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                        <img
+                            src="https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/imagen_circular.png"
+                            alt="Imagen circular"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         />
                     </div>
                 </div>
@@ -491,12 +545,18 @@ const LandingPage = () => {
     const [pestanaCatalogo, setPestanaCatalogo] = useState('subs');
     const [drones, setDrones] = useState([]);
     const [suscripciones, setSuscripciones] = useState([]);
+    const [servicios, setServicios] = useState([]);
     const [cargando, setCargando] = useState(true);
 
     useEffect(() => {
         const handleHashChange = () => {
-            if (window.location.hash === '#suscripciones' || window.location.hash === '#equipos') {
-                setPestanaCatalogo(window.location.hash === '#suscripciones' ? 'subs' : 'equipos');
+            const hash = window.location.hash;
+            if (hash === '#suscripciones' || hash === '#equipos' || hash === '#servicios') {
+                setPestanaCatalogo(
+                    hash === '#suscripciones' ? 'subs' :
+                    hash === '#equipos' ? 'equipos' :
+                    'servicios'
+                );
                 const catalogoSection = document.getElementById('catalogo');
                 if (catalogoSection) catalogoSection.scrollIntoView({ behavior: 'smooth' });
             }
@@ -509,12 +569,16 @@ const LandingPage = () => {
     useEffect(() => {
         const fetchProductos = async () => {
             try {
-                const data = await getProductosLanding(10);
-
+                const data = await getProductos();
                 const listaProductos = Array.isArray(data) ? data : data.results || [];
 
-                setDrones(listaProductos.filter((item) => item.tipo_producto === 'ARTICULO'));
-                setSuscripciones(listaProductos.filter((item) => item.tipo_producto === 'SUSCRIPCION'));
+                const articulos = listaProductos.filter((item) => item.tipo_producto === 'ARTICULO');
+                const subs = listaProductos.filter((item) => item.tipo_producto === 'SUSCRIPCION');
+                const servs = listaProductos.filter((item) => item.tipo_producto === 'SERVICIO');
+
+                setDrones(articulos);
+                setSuscripciones(subs);
+                setServicios(servs);
             } catch (error) {
                 console.error('Error al traer los productos:', error);
             } finally {
@@ -528,9 +592,11 @@ const LandingPage = () => {
     const goToLogin = () => navigate('/login');
     const goToCatalog = () => navigate('/catalog');
     const goToSuscription = () => navigate('/suscription');
+    const goToServices = () => navigate('/services');
 
     const equiposFormateados = drones.map(adaptEquipoToProduct);
     const suscripcionesFormateadas = suscripciones.map(adaptSuscripcionToService);
+    const serviciosFormateados = servicios.map(adaptServicioToProduct);
 
     return (
         <div style={{ background: 'var(--bg-color)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -572,10 +638,13 @@ const LandingPage = () => {
                 cargando={cargando}
                 suscripciones={suscripcionesFormateadas}
                 equipos={equiposFormateados}
+                servicios={serviciosFormateados}
                 onCotizar={goToContacto}
                 onSuscribir={goToLogin}
+                onServicio={goToContacto}
                 onVerTodosSuscripciones={goToSuscription}
                 onVerTodosEquipos={goToCatalog}
+                onVerTodosServicios={goToServices}
             />
 
             <ProcesoSection />
