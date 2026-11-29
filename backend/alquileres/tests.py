@@ -11,7 +11,7 @@ from ventas.servicios import cancelar_pedido, crear_pedido_con_precio, pagar_ped
 from ventas.tests import PedidoBaseTest
 
 from .models import Alquiler, TarifaAlquiler
-from .servicios import cotizar_alquiler, crear_alquiler, unidades_libres
+from .servicios import cotizar_alquiler, crear_alquiler, unidades_libres, entregar_alquiler, recibir_alquiler
 
 
 def dia(n):
@@ -239,3 +239,90 @@ class AlquilerAPITests(AlquilerBaseTest):
         respuesta = self.client.get(reverse('producto-detail', args=[self.dron.producto_id]))
         variante = next(v for v in respuesta.data['variantes'] if v['id'] == self.dron.id)
         self.assertEqual(variante['precio_alquiler_dia'], '450.00')
+
+
+
+############################       5. ENTREGA Y DEVOLUCIÓN       ############################
+
+
+class GestionAlquilerTests(AlquilerBaseTest):
+
+    def alquiler_pagado(self, inicio=0, fin=2):
+        alquiler = self.alquilar(inicio, fin)
+        pagar_pedido(alquiler.pedido, 'TARJETA', self.tarjeta())
+        alquiler.refresh_from_db()
+        return alquiler
+
+    def atrasar(self, alquiler, dias):
+        "Simula que el alquiler terminó hace `dias` días."
+        Alquiler.objects.filter(pk=alquiler.pk).update(
+            fecha_inicio=dia(-dias - 2), fecha_fin=dia(-dias),
+        )
+
+    def test_entregar_asigna_un_dron_de_la_flota(self):
+        alquiler = entregar_alquiler(self.alquiler_pagado())
+
+        self.assertEqual(alquiler.estado, Alquiler.Estado.EN_CURSO)
+        self.assertEqual(alquiler.unidad.estado, EstadoDron.Estado.ALQUILADO)
+        self.inventario_flota.refresh_from_db()
+        self.assertEqual(self.inventario_flota.cantidad_disponible, 1)   # salió 1 de 2
+        self.assertTrue(self.inventario_flota.movimientos.filter(tipo='SALIDA').exists())
+
+    def test_no_se_entrega_sin_pagar(self):
+        with self.assertRaises(ValidationError):
+            entregar_alquiler(self.alquilar(0, 2))
+
+    def test_no_se_entrega_antes_de_la_fecha(self):
+        with self.assertRaises(ValidationError):
+            entregar_alquiler(self.alquiler_pagado(inicio=2, fin=4))
+
+    def test_no_se_entrega_si_todos_estan_en_mantenimiento(self):
+        alquiler = self.alquiler_pagado()
+        EstadoDron.objects.update(estado=EstadoDron.Estado.MANTENIMIENTO)
+
+        with self.assertRaises(ValidationError):
+            entregar_alquiler(alquiler)
+
+    def test_devolucion_a_tiempo_sin_cargos(self):
+        alquiler = recibir_alquiler(entregar_alquiler(self.alquiler_pagado()))
+
+        self.assertEqual(alquiler.estado, Alquiler.Estado.DEVUELTO)
+        self.assertIsNone(alquiler.pedido_cargos)
+        self.assertEqual(alquiler.unidad.estado, EstadoDron.Estado.DISPONIBLE)
+        self.inventario_flota.refresh_from_db()
+        self.assertEqual(self.inventario_flota.cantidad_disponible, 2)   # volvió
+
+    def test_devolucion_con_retraso_cobra_y_bloquea(self):
+        alquiler = entregar_alquiler(self.alquiler_pagado())
+        self.atrasar(alquiler, 3)
+
+        alquiler = recibir_alquiler(alquiler)
+        self.assertEqual(alquiler.pedido_cargos.subtotal, Decimal('1350.00'))   # 3 × 450
+        self.assertEqual(alquiler.pedido_cargos.estado_pedido, Pedido.Estado.PENDIENTE)
+        self.assertIn('Retraso: 3 día(s)', alquiler.observaciones)
+
+        with self.assertRaises(ValidationError):   # debe los cargos
+            self.alquilar(10, 12)
+
+    def test_pagar_los_cargos_desbloquea(self):
+        alquiler = entregar_alquiler(self.alquiler_pagado())
+        self.atrasar(alquiler, 1)
+        alquiler = recibir_alquiler(alquiler)
+
+        pagar_pedido(alquiler.pedido_cargos, 'TARJETA', self.tarjeta())
+        self.assertEqual(self.alquilar(10, 12).estado, Alquiler.Estado.PENDIENTE)
+
+    def test_devolucion_con_danos_va_a_mantenimiento(self):
+        alquiler = entregar_alquiler(self.alquiler_pagado())
+
+        alquiler = recibir_alquiler(alquiler, cargo_danos=Decimal('800'), con_danos=True,
+                                    observaciones='Hélice rota')
+        self.assertEqual(alquiler.unidad.estado, EstadoDron.Estado.MANTENIMIENTO)
+        self.assertEqual(alquiler.pedido_cargos.subtotal, Decimal('800.00'))
+        self.assertEqual(alquiler.pedido_cargos.detalles.get().variante.sku, 'CARGO-ALQUILER')
+        # El dron dañado ya no cuenta para alquilar
+        self.assertEqual(unidades_libres(self.dron, dia(5), dia(6)), 1)
+
+    def test_no_se_recibe_lo_que_no_se_entrego(self):
+        with self.assertRaises(ValidationError):
+            recibir_alquiler(self.alquiler_pagado())
