@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, User, LogOut, LayoutDashboard, FileText, CreditCard, Plane, MessageSquare, Navigation, Sun, Moon, Package, Wrench, Bell, Check, Trash2, X, AlertTriangle, ShieldCheck, ThumbsUp, ShoppingCart, Home, Users, Mail, History, Globe, Tag, Receipt, Star, ClipboardList, Workflow, BookOpen, Shield, } from 'lucide-react';
+import { ChevronDown, User, LogOut, LayoutDashboard, FileText, CreditCard, Plane, MessageSquare, Navigation, Sun, Moon, Package, Wrench, Bell, Check, Trash2, X, AlertTriangle, ShieldCheck, ThumbsUp, ShoppingCart, Home, Users, Mail, History, Globe, Tag, Receipt, Star, ClipboardList, Workflow, BookOpen, Shield, BarChart3, } from 'lucide-react';
+
 import { Button } from '../ui';
 import { useSesion } from '../../hooks/useSesion';
 import { obtenerPaneles } from '../../config/paneles';
@@ -56,6 +57,7 @@ const menusPorRol = {
       { ruta: 'reparaciones', nombre: 'Reparaciones', icono: Wrench },
       { ruta: 'precios', nombre: 'Precios', icono: Tag },
       { ruta: 'historial', nombre: 'Historial', icono: History },
+      { ruta: 'reportes', nombre: 'Reportes', icono: BarChart3},
     ],
   },
   piloto: {
