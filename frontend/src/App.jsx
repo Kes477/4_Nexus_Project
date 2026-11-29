@@ -35,6 +35,7 @@ import ClienteCheckout from './pages/cliente/ClienteCheckout';
 import ClientePedidos from './pages/cliente/ClientePedidos';
 import ClienteReparaciones from './pages/cliente/ClienteReparaciones';
 import HistorialReparaciones from './pages/cliente/HistorialReparaciones';
+import ClienteAlquilar from './pages/cliente/ClienteAlquilar';
 
 // PÁGINAS DEL ADMINISTRADOR
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -80,6 +81,7 @@ function App() {
       <Route path="/suscription" element={<Suscription />} />
       <Route path="/services" element={<Services />} />
       <Route path="/formulario-contacto" element={<FormularioContacto />} />
+   
 
       {/* SELECCIÓN DE PANEL (PROTEGIDA) */}
       <Route
@@ -99,6 +101,7 @@ function App() {
           <Route path="drones" element={<ClienteDrones />} />
           <Route path="servicios" element={<ClienteServicios />} />
           <Route path="historial" element={<ClienteHistorial />} />
+          <Route path="alquilar" element={<ClienteAlquilar/>}/>
           <Route path="soporte" element={<ClienteSoporte />} />
           <Route path="perfil" element={<ClientePerfil onLogout={cerrarSesion} />} />
           <Route path="equipos" element={<ClienteEquipos />} />
@@ -107,6 +110,7 @@ function App() {
           <Route path="carrito" element={<ClienteCarrito />} />
           <Route path="checkout" element={<ClienteCheckout />} />
           <Route path="pedidos" element={<ClientePedidos />} />
+          
         </Route>
       </Route>
 

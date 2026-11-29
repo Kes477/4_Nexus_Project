@@ -66,6 +66,8 @@ INSTALLED_APPS = [
     'ventas',
     'suscripciones',
     'mensajeria',
+    'alquileres',
+
 ]
 
 MIDDLEWARE = [
@@ -259,3 +261,5 @@ PASSWORD_RESET_TIMEOUT = 3600
 
 VENTAS_TASA_ISV = Decimal(os.environ.get('VENTAS_TASA_ISV', '0.15'))
 VENTAS_COSTO_ENVIO = Decimal(os.environ.get('VENTAS_COSTO_ENVIO', '150.00'))
+
+ALQUILER_DIAS_MAXIMOS = int(os.environ.get('ALQUILER_DIAS_MAXIMOS', '30'))

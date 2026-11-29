@@ -1,0 +1,21 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  <p>Se recibirán estos alquileres y su dron pasará a <strong>mantenimiento</strong>:</p>
+  <ul>
+    {% for alquiler in alquileres %}<li>{{ alquiler }}</li>{% endfor %}
+  </ul>
+
+  {{ form.as_p }}
+
+  {% for alquiler in alquileres %}
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ alquiler.pk }}">
+  {% endfor %}
+  <input type="hidden" name="action" value="recibir_con_danos">
+
+  <input type="submit" name="aplicar" value="Recibir y cobrar daños" class="default">
+  <a href="{% url 'admin:alquileres_alquiler_changelist' %}" class="button cancel-link">Cancelar</a>
+</form>
+{% endblock %}
