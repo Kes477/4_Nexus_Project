@@ -4,6 +4,8 @@ import secrets
 from django.core.mail import send_mail
 from django.conf import settings
 from django.db import transaction
+from django.http import HttpResponse
+
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
@@ -12,7 +14,6 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAdminUser
-from .models import Usuario
 
 from .models import Usuario, PasswordResetCode
 from .serializers import (
@@ -27,7 +28,11 @@ from .serializers import (
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
     SolicitudPilotoSerializer,
+    HistorialClienteSerializer,
 )
+from .exportadores import generar_pdf_historial_cliente
+
+from pilotos.models import Mision
 
 logger = logging.getLogger(__name__)
 
@@ -188,6 +193,7 @@ class PasswordResetConfirmView(generics.GenericAPIView):
         serializer.save()
         return Response({'detail': 'Contraseña actualizada correctamente. Ya puedes iniciar sesión.'}, status=status.HTTP_200_OK)
 
+
 class ClientesActivosView(APIView):
     permission_classes = [IsAdminUser]
 
@@ -209,3 +215,79 @@ class SolicitudPilotoView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         serializer.save(usuario=self.request.user)
+
+
+class HistorialClienteView(generics.ListAPIView):
+    serializer_class = HistorialClienteSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        usuario = self.request.user
+        nombre_completo = f"{usuario.first_name} {usuario.last_name}".strip()
+        if not nombre_completo:
+            nombre_completo = usuario.email
+
+        return Mision.objects.filter(
+            cliente_nombre=nombre_completo,
+            tipo_mision=Mision.TipoMision.TERCEROS,
+            estado__in=[
+                Mision.Estado.COMPLETADA,
+                Mision.Estado.RECHAZADA,
+                Mision.Estado.CANCELADA,
+            ],
+        ).select_related('piloto__usuario').order_by('-fecha_programada')
+
+
+class HistorialClienteExportarPDFView(generics.GenericAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        usuario = request.user
+        nombre_completo = f"{usuario.first_name} {usuario.last_name}".strip()
+        if not nombre_completo:
+            nombre_completo = usuario.email
+
+        misiones = Mision.objects.filter(
+            cliente_nombre=nombre_completo,
+            tipo_mision=Mision.TipoMision.TERCEROS,
+            estado__in=[
+                Mision.Estado.COMPLETADA,
+                Mision.Estado.RECHAZADA,
+                Mision.Estado.CANCELADA,
+            ],
+        ).select_related('piloto__usuario').order_by('-fecha_programada')
+
+        filtro = (request.query_params.get('filtro') or 'todos').strip()
+        busqueda = (request.query_params.get('busqueda') or '').strip()
+
+        registros = HistorialClienteSerializer(misiones, many=True).data
+
+        estados_por_filtro = {
+            'todos': None,
+            'completados': ['COMPLETADO'],
+            'cancelados': ['RECHAZADO', 'CANCELADO'],
+        }
+        estados = estados_por_filtro.get(filtro)
+        if estados:
+            registros = [r for r in registros if r['estado'] in estados]
+
+        if busqueda:
+            term = busqueda.lower()
+            registros = [
+                r for r in registros
+                if any(
+                    term in str(r.get(campo) or '').lower()
+                    for campo in ['codigo', 'ubicacion', 'piloto', 'servicio', 'dron']
+                )
+            ]
+
+        pdf_bytes = generar_pdf_historial_cliente(
+            usuario,
+            registros,
+            filtro=filtro,
+            busqueda=busqueda,
+        )
+
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = 'attachment; filename="historial_servicios.pdf"'
+        return response

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, X, Download, FileText } from 'lucide-react';
-import { Button, Badge, SectionHeading, Alert, Loader, Tabs } from '../../components/ui';
+import { Button, Badge, Alert, Loader, Tabs } from '../../components/ui';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
@@ -225,8 +225,8 @@ export default function PilotoBitacora() {
   const cardStyle = {
     backgroundColor: 'var(--white)',
     border: '1px solid var(--light-gray)',
-    borderRadius: '12px',
-    boxShadow: '0 4px 15px rgba(0,0,0,0.03)',
+    borderRadius: '10px',
+    boxShadow: '0 2px 10px rgba(0,0,0,0.02)',
   };
 
   const thStyle = {
@@ -256,24 +256,27 @@ export default function PilotoBitacora() {
     <div style={{
       width: '100%',
       minHeight: '100vh',
-      padding: '40px 20px',
+      padding: '24px 20px',
       boxSizing: 'border-box',
       backgroundColor: 'var(--bg-color)',
       fontFamily: "'Roboto', sans-serif",
     }}>
       <div className="section-container" style={{ maxWidth: '1300px', margin: '0 auto' }}>
         
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '20px', marginBottom: '30px' }}>
-          <SectionHeading 
-            title="Bitácora de Vuelos"
-            description="Consulta, filtra y exporta tus operaciones registradas."
-          />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>Bitácora de Vuelos</h1>
+            <p style={{ color: 'var(--text-light)', fontSize: '13px', marginTop: '4px' }}>
+              Consulta, filtra y exporta tus operaciones registradas.
+            </p>
+          </div>
 
           <Button
             variant="primary"
             size="sm"
             onClick={exportarPDF}
             disabled={exportando || vuelosFiltrados.length === 0}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
             {exportando ? (
               <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -281,7 +284,7 @@ export default function PilotoBitacora() {
               </span>
             ) : (
               <>
-                <Download size={14} style={{ marginRight: '6px' }} /> Exportar PDF
+                <Download size={14} /> Exportar PDF
               </>
             )}
           </Button>
@@ -292,55 +295,51 @@ export default function PilotoBitacora() {
           {successMsg && <Alert type="success" title="Listo" message={successMsg} onClose={() => setSuccessMsg(null)} />}
         </div>
 
-        <div style={{ ...cardStyle, padding: '20px', marginBottom: '20px' }}>
-          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '20px' }}>
-            <div style={{ position: 'relative', flex: '1 1 320px', minWidth: '240px' }}>
-              <div style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)', zIndex: 1 }}>
-                <Search size={18} />
-              </div>
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por código, ubicación, cliente o servicio..."
-                style={{
-                  width: '100%',
-                  padding: '12px 40px 12px 44px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--light-gray)',
-                  fontSize: '14px',
-                  color: 'var(--color-dark)',
-                  backgroundColor: 'var(--bg-color)',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                  transition: 'border 0.2s'
-                }}
-                onFocus={(e) => e.target.style.borderColor = 'var(--color-primary)'}
-                onBlur={(e) => e.target.style.borderColor = 'var(--light-gray)'}
-              />
-              {busqueda && (
-                <button
-                  type="button"
-                  onClick={limpiarBusqueda}
-                  style={{
-                    position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                    background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-light)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  <X size={18} />
-                </button>
-              )}
+        <div style={{ ...cardStyle, padding: '12px 16px', marginBottom: '24px', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <Tabs 
+            tabs={tabLabels} 
+            activeTab={tabIndex !== -1 ? tabIndex : 0} 
+            onChange={(index) => setFiltroActivo(FILTROS[index].id)} 
+          />
+          
+          <div style={{ flex: 1, minWidth: '240px', marginLeft: 'auto', position: 'relative' }}>
+            <div style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)', zIndex: 1 }}>
+              <Search size={18} />
             </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Tabs 
-              tabs={tabLabels} 
-              activeTab={tabIndex !== -1 ? tabIndex : 0} 
-              onChange={(index) => setFiltroActivo(FILTROS[index].id)} 
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por código, ubicación, cliente o servicio..."
+              style={{
+                width: '100%',
+                padding: '10px 40px 10px 44px',
+                borderRadius: '8px',
+                border: '1px solid var(--light-gray)',
+                fontSize: '13px',
+                color: 'var(--color-dark)',
+                backgroundColor: 'var(--bg-color)',
+                outline: 'none',
+                boxSizing: 'border-box',
+                transition: 'border 0.2s'
+              }}
+              onFocus={(e) => e.target.style.borderColor = 'var(--color-primary)'}
+              onBlur={(e) => e.target.style.borderColor = 'var(--light-gray)'}
             />
+            {busqueda && (
+              <button
+                type="button"
+                onClick={limpiarBusqueda}
+                style={{
+                  position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
+                  background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-light)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+              >
+                <X size={18} />
+              </button>
+            )}
           </div>
         </div>
 

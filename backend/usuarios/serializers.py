@@ -8,6 +8,7 @@ from django.utils import timezone
 from .models import (
     Usuario, PerfilCliente, Piloto, Tecnico, PasswordResetCode, SolicitudPiloto
 )
+from pilotos.models import Mision
 
 
 class PilotoSerializer(serializers.ModelSerializer):
@@ -268,11 +269,55 @@ class SolicitudPilotoSerializer(serializers.ModelSerializer):
     class Meta:
         model = SolicitudPiloto
         fields = [
-            'id', 
-            'usuario', 
-            'usuario_email', 
-            'usuario_nombre', 
-            'numero_licencia_aeronautica', 
-            'tipo_certificacion', 
+            'id',
+            'usuario',
+            'usuario_email',
+            'usuario_nombre',
+            'numero_licencia_aeronautica',
+            'tipo_certificacion',
             'fecha_solicitud'
         ]
+
+
+class HistorialClienteSerializer(serializers.ModelSerializer):
+    codigo = serializers.SerializerMethodField()
+    fecha = serializers.DateField(source='fecha_programada', read_only=True)
+    ubicacion = serializers.CharField(read_only=True)
+    piloto = serializers.SerializerMethodField()
+    servicio = serializers.SerializerMethodField()
+    dron = serializers.CharField(source='dron_asignado', read_only=True)
+    duracion = serializers.SerializerMethodField()
+    area = serializers.CharField(source='area_size', read_only=True)
+    estado = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Mision
+        fields = [
+            'id', 'codigo', 'fecha', 'ubicacion', 'piloto',
+            'servicio', 'dron', 'duracion', 'area', 'estado',
+        ]
+
+    def get_codigo(self, obj):
+        return f'MIS-{str(obj.id).zfill(4)}'
+
+    def get_piloto(self, obj):
+        if obj.piloto and obj.piloto.usuario:
+            nombre = f'{obj.piloto.usuario.first_name} {obj.piloto.usuario.last_name}'.strip()
+            return nombre or obj.piloto.usuario.email
+        return None
+
+    def get_servicio(self, obj):
+        return (obj.categoria or '').replace('_', ' ').title()
+
+    def get_duracion(self, obj):
+        if obj.fecha_cierre and obj.fecha_creacion:
+            delta = obj.fecha_cierre - obj.fecha_creacion
+            return round(delta.total_seconds() / 3600, 2)
+        return 0
+
+    def get_estado(self, obj):
+        return {
+            'COMPLETADA': 'COMPLETADO',
+            'RECHAZADA': 'RECHAZADO',
+            'CANCELADA': 'CANCELADO',
+        }.get(obj.estado, obj.estado)

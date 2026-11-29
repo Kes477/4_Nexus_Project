@@ -7,12 +7,15 @@ from rest_framework.exceptions import ValidationError
 from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAdminUser
 
 from .models import Mision
 from .serializers import MisionSerializer, CambiarEstadoSerializer, HistorialMisionSerializer
 from .servicios import ServicioMisionPiloto
 from .politicas import SelectorPoliticas
 from .exportadores import generar_pdf_bitacora, generar_pdf_facturacion
+from usuarios.models import Piloto
 
 TARIFA_RESPALDO = {
     'fumigacion': 120, 'agronomia': 120, 'agricultura': 120,
@@ -20,7 +23,6 @@ TARIFA_RESPALDO = {
     'fotografia': 100, 'carreras_fpv': 100, 'topografia': 130,
     'vigilancia': 90, 'seguridad': 90,
 }
-
 
 def _rango_periodo(key):
     hoy = timezone.localdate()
@@ -35,9 +37,6 @@ def _rango_periodo(key):
         return hoy.replace(month=1, day=1), hoy.replace(month=12, day=31)
     return None, None
 
-from rest_framework.views import APIView
-from rest_framework.permissions import IsAdminUser
-from usuarios.models import Piloto
 
 class MisionViewSet(
     mixins.ListModelMixin,
@@ -113,19 +112,24 @@ class MisionViewSet(
         serializer.is_valid(raise_exception=True)
         nuevo_estado = serializer.validated_data['estado']
 
-        if mision.piloto_id is None and nuevo_estado == Mision.Estado.ACEPTADA and hasattr(request.user, 'perfil_piloto'):
-            asignadas = Mision.objects.filter(
-                pk=mision.pk, piloto__isnull=True
-            ).update(piloto=request.user.perfil_piloto)
-            if asignadas == 0:
-                return Response(
-                    {'detail': 'La misión ya fue asignada a otro piloto.'},
-                    status=status.HTTP_409_CONFLICT,
-                )
-            mision.refresh_from_db()
-
-        politica = SelectorPoliticas.obtener(request.user, nuevo_estado)
-        politica.autorizar(request.user, mision)
+        if nuevo_estado == Mision.Estado.ACEPTADA:
+            if not hasattr(request.user, 'perfil_piloto'):
+                return Response({'detail': 'Solo los pilotos pueden aceptar misiones.'}, status=status.HTTP_403_FORBIDDEN)
+            
+            if mision.piloto_id is None:
+                asignadas = Mision.objects.filter(pk=mision.pk, piloto__isnull=True).update(piloto=request.user.perfil_piloto)
+                if asignadas == 0:
+                    return Response({'detail': 'La misión ya fue asignada a otro piloto.'}, status=status.HTTP_409_CONFLICT)
+                mision.refresh_from_db()
+            
+            if mision.piloto != request.user.perfil_piloto:
+                return Response({'detail': 'Solo el piloto asignado puede modificar esta misión'}, status=status.HTTP_403_FORBIDDEN)
+        else:
+            politica = SelectorPoliticas.obtener(request.user, nuevo_estado)
+            try:
+                politica.autorizar(request.user, mision)
+            except Exception as e:
+                return Response({'detail': str(e)}, status=status.HTTP_403_FORBIDDEN)
 
         try:
             mision_actualizada = ServicioMisionPiloto.cambiar_estado(mision, nuevo_estado)
@@ -383,12 +387,10 @@ class MisionViewSet(
         response['Content-Disposition'] = 'attachment; filename="facturacion.pdf"'
         return response
 
-  # Vista para ver el total de pilotos
 
 class TotalPilotosView(APIView):
     permission_classes = [IsAdminUser]
 
     def get(self, request):
         total = Piloto.objects.count()
-
         return Response({'total': total})

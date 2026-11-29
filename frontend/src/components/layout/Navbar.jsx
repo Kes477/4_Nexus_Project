@@ -35,7 +35,7 @@ const publicNavItems = [
 
 const menusPorRol = {
   cliente: {
-    titulo: 'Servicios',
+    titulo: 'Operaciones',
     rutaBase: '/cliente',
     opciones: [
       { ruta: 'drones', nombre: 'Drones', icono: Plane },
@@ -44,7 +44,7 @@ const menusPorRol = {
       { ruta: 'equipos', nombre: 'Mis equipos', icono: Package },
       { ruta: 'reparaciones', nombre: 'Mis reparaciones', icono: Wrench },
       { ruta: 'historial-reparaciones', nombre: 'Historial de reparaciones', icono: History },
-      { ruta: 'historial', nombre: 'Historial', icono: History },
+      { ruta: 'historial', nombre: 'Historial de servicios', icono: History },
     ],
   },
   admin: {
@@ -53,8 +53,7 @@ const menusPorRol = {
     opciones: [
       { ruta: 'usuarios', nombre: 'Usuarios', icono: Users },
       { ruta: 'roles', nombre: 'Roles y permisos', icono: Shield },
-      { ruta: 'inventario', nombre: 'Inventario', icono: Package },
-      { ruta: 'operaciones', nombre: 'Operaciones Globales', icono: Globe },
+      { ruta: 'operaciones', nombre: 'Productos', icono: Globe },
       { ruta: 'reparaciones', nombre: 'Reparaciones', icono: Wrench },
       { ruta: 'precios', nombre: 'Precios', icono: Tag },
       { ruta: 'historial', nombre: 'Historial', icono: History },

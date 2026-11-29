@@ -1,215 +1,224 @@
+import os
 from io import BytesIO
+from xml.sax.saxutils import escape
 
+from django.conf import settings
 from django.utils import timezone
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
-    SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
 )
+from reportlab.graphics.shapes import Drawing, String
 
+# Paleta de colores corporativa
+COLOR_MARCA = colors.HexColor('#0E5E6F')
+COLOR_TEXTO = colors.HexColor('#334155')
+COLOR_SUAVE = colors.HexColor('#F8FAFC')
+COLOR_LINEA = colors.HexColor('#E2E8F0')
 
 ESTADO_LABEL = {
-    'PENDIENTE': 'Pendiente',
-    'ACEPTADA': 'Aceptada',
-    'EN_CURSO': 'En Curso',
-    'COMPLETADA': 'Completada',
-    'RECHAZADA': 'Rechazada',
-    'CANCELADA': 'Cancelada',
+    'PENDIENTE': 'Pendiente', 'ACEPTADA': 'Aceptada', 'EN_CURSO': 'En Curso',
+    'COMPLETADA': 'Completada', 'RECHAZADA': 'Rechazada', 'CANCELADA': 'Cancelada',
 }
 
 FILTRO_LABEL = {
-    'todos': 'Todos',
-    'completados': 'Completados',
-    'en_proceso': 'En proceso',
-    'alertas': 'Alertas',
-    'pendientes': 'Pendientes',
+    'todos': 'Todos', 'completados': 'Completados', 'en_proceso': 'En proceso',
+    'alertas': 'Alertas', 'pendientes': 'Pendientes',
 }
 
 PERIODO_LABEL = {
-    'semanal': 'Semanal',
-    'mensual': 'Mensual',
-    'anual': 'Anual',
+    'semanal': 'Semanal', 'mensual': 'Mensual', 'anual': 'Anual',
 }
 
 
+def _safe_str(valor, default='—'):
+    """Convierte cualquier valor a string de forma segura y escapa caracteres HTML."""
+    if valor is None:
+        return default
+    return escape(str(valor).strip())
+
+
 def _fmt_fecha(fecha):
-    if not fecha:
-        return '—'
-    if hasattr(fecha, 'strftime'):
-        return fecha.strftime('%d/%m/%Y')
-    return str(fecha)
+    if not fecha: return '—'
+    if hasattr(fecha, 'strftime'): return fecha.strftime('%d/%m/%Y')
+    return _safe_str(fecha)
 
 
 def _fmt_duracion(horas):
-    if horas is None:
-        return '—'
-    try:
-        h = float(horas)
-    except (TypeError, ValueError):
-        return '—'
+    if horas is None: return '—'
+    try: h = float(horas)
+    except (TypeError, ValueError): return '—'
     entero = int(h)
     minutos = round((h - entero) * 60)
-    if entero == 0:
-        return f'{minutos} min'
-    if minutos == 0:
-        return f'{entero} h'
+    if entero == 0: return f'{minutos} min'
+    if minutos == 0: return f'{entero} h'
     return f'{entero} h {minutos} min'
 
 
 def _fmt_horas_simple(n):
-    try:
-        return f'{float(n or 0):.1f} h'
-    except (TypeError, ValueError):
-        return '0.0 h'
+    try: return f'{float(n or 0):.1f} h'
+    except (TypeError, ValueError): return '0.0 h'
 
 
 def _fmt_money(n):
-    try:
-        return f'L {float(n or 0):,.2f}'
-    except (TypeError, ValueError):
-        return 'L 0.00'
+    try: return f'L {float(n or 0):,.2f}'
+    except (TypeError, ValueError): return 'L 0.00'
 
 
 def _fmt_categoria(cat):
-    if not cat:
-        return '—'
-    if cat == 'TODAS':
-        return 'Todos los servicios'
-    return cat.replace('_', ' ').title()
+    if not cat: return '—'
+    if cat == 'TODAS': return 'Todos los servicios'
+    return _safe_str(cat).replace('_', ' ').title()
 
 
 def _get_cliente(m):
     nombre = getattr(m, 'cliente_nombre', None) or getattr(m, 'cliente', None)
     if not nombre or str(nombre).strip() == '' or str(nombre).lower() == 'uso personal':
         return 'Uso Personal'
-    return str(nombre).strip()
+    return _safe_str(nombre)
 
 
 def _calcular_duracion(m):
-    if getattr(m, 'fecha_creacion', None) and getattr(m, 'fecha_cierre', None):
-        diff = m.fecha_cierre - m.fecha_creacion
-        horas = diff.total_seconds() / 3600
-        return horas if horas > 0 else None
+    try:
+        if getattr(m, 'fecha_creacion', None) and getattr(m, 'fecha_cierre', None):
+            diff = m.fecha_cierre - m.fecha_creacion
+            horas = diff.total_seconds() / 3600
+            return horas if horas > 0 else None
+    except Exception:
+        return None
     return None
+
+
+def _obtener_logo():
+    "Busca el logo. Si falla, dibuja el texto 4 NEXUS como respaldo."
+    try:
+        ruta_logo = os.path.join(settings.BASE_DIR, 'staticfiles', 'img', 'Logo_modo_claro.png')
+        if not os.path.exists(ruta_logo):
+            raise FileNotFoundError(f"No existe en: {ruta_logo}")
+        
+        return Image(ruta_logo, width=40*mm, height=12*mm)
+    except Exception as e:
+        print(f"\n[!] ERROR LOGO: {e}")
+        print("[!] Usando texto de respaldo en el encabezado.\n")
+        
+        # Dibujo vectorial de respaldo (evita conflictos en la tabla)
+        d = Drawing(40*mm, 12*mm)
+        s = String(0, 3*mm, "4 NEXUS", fontName="Helvetica-Bold", fontSize=16, fillColor=COLOR_MARCA)
+        d.add(s)
+        return d
+
+
+def _estilos_comunes():
+    styles = getSampleStyleSheet()
+    titulo = ParagraphStyle('Titulo', parent=styles['Heading1'], fontSize=20, leading=24, spaceAfter=2, textColor=COLOR_MARCA, fontName='Helvetica-Bold')
+    subtitulo = ParagraphStyle('Subtitulo', parent=styles['Normal'], fontSize=9, leading=13, textColor=COLOR_TEXTO)
+    celda = ParagraphStyle('Celda', parent=styles['Normal'], fontSize=9, leading=12, textColor=COLOR_TEXTO)
+    celda_head = ParagraphStyle('CeldaHead', parent=styles['Normal'], fontSize=9, leading=12, textColor=colors.white, fontName='Helvetica-Bold')
+    return titulo, subtitulo, celda, celda_head
+
+
+def _generar_pie_pagina(canvas, doc_, titulo_reporte):
+    canvas.saveState()
+    ancho, _ = landscape(A4)
+    canvas.setStrokeColor(COLOR_LINEA)
+    canvas.setLineWidth(1)
+    canvas.line(16 * mm, 14 * mm, ancho - 16 * mm, 14 * mm)
+    canvas.setFont('Helvetica', 8)
+    canvas.setFillColor(colors.HexColor('#64748B'))
+    canvas.drawString(16 * mm, 9 * mm, f'4 NEXUS SOLUTIONS — {titulo_reporte}')
+    canvas.drawRightString(ancho - 16 * mm, 9 * mm, f'Página {doc_.page}')
+    canvas.restoreState()
+
+
+def _construir_encabezado(logo, titulo_texto, subtitulo_lineas, est_titulo, est_subtitulo):
+    texto_html = f"<font size='20' color='#0E5E6F'><b>{_safe_str(titulo_texto)}</b></font><br/><br/>"
+    for linea in subtitulo_lineas:
+        texto_html += f"<font size='9' color='#334155'>{linea}</font><br/>"
+    
+    parrafo_derecha = Paragraph(texto_html, est_subtitulo)
+
+    tabla_header = Table(
+        [[logo, parrafo_derecha]],
+        colWidths=[50 * mm, 210 * mm]
+    )
+    tabla_header.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+        ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('LINEBELOW', (0, 0), (-1, -1), 1.5, COLOR_MARCA),
+    ]))
+    return tabla_header
 
 
 def generar_pdf_bitacora(piloto, misiones, filtro='todos', busqueda=''):
     buffer = BytesIO()
     doc = SimpleDocTemplate(
-        buffer,
-        pagesize=landscape(A4),
-        leftMargin=14 * mm,
-        rightMargin=14 * mm,
-        topMargin=14 * mm,
-        bottomMargin=18 * mm,
-        title='Bitácora de Vuelos',
-        author=f'{piloto.usuario.first_name} {piloto.usuario.last_name}'.strip(),
+        buffer, pagesize=landscape(A4),
+        leftMargin=16 * mm, rightMargin=16 * mm, topMargin=16 * mm, bottomMargin=20 * mm,
+        title='Bitácora de Vuelos', author='4 Nexus',
     )
 
-    styles = getSampleStyleSheet()
-    titulo = ParagraphStyle(
-        'Titulo', parent=styles['Heading1'],
-        fontSize=16, leading=20, spaceAfter=4,
-        textColor=colors.HexColor('#0F172A'),
-    )
-    subtitulo = ParagraphStyle(
-        'Subtitulo', parent=styles['Normal'],
-        fontSize=9, leading=12, textColor=colors.HexColor('#475569'),
-    )
-    celda = ParagraphStyle(
-        'Celda', parent=styles['Normal'],
-        fontSize=7.5, leading=9,
-    )
-    celda_head = ParagraphStyle(
-        'CeldaHead', parent=styles['Normal'],
-        fontSize=8, leading=10, textColor=colors.white,
-        fontName='Helvetica-Bold',
-    )
-
+    est_titulo, est_subtitulo, celda, celda_head = _estilos_comunes()
     story = []
 
-    story.append(Paragraph('Bitácora de Vuelos', titulo))
-
+    logo = _obtener_logo()
     nombre_piloto = f'{piloto.usuario.first_name} {piloto.usuario.last_name}'.strip() or 'Piloto'
-    story.append(Paragraph(
-        f'<b>Piloto:</b> {nombre_piloto} &nbsp;&nbsp;|&nbsp;&nbsp; '
-        f'<b>Licencia:</b> {piloto.numero_licencia_aeronautica or "No registrada"}',
-        subtitulo,
-    ))
-    story.append(Paragraph(
-        f'<b>Generado:</b> {timezone.localtime().strftime("%d/%m/%Y %H:%M")} &nbsp;&nbsp;|&nbsp;&nbsp; '
-        f'<b>Modo activo:</b> {FILTRO_LABEL.get(filtro, filtro)} &nbsp;&nbsp;|&nbsp;&nbsp; '
-        f'<b>Búsqueda:</b> {busqueda or "(sin término)"}',
-        subtitulo,
-    ))
-    story.append(Spacer(1, 8))
+    
+    lineas_subtitulo = [
+        f"<b>Piloto:</b> {_safe_str(nombre_piloto)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Licencia:</b> {_safe_str(piloto.numero_licencia_aeronautica or 'No registrada')}",
+        f"<b>Generado:</b> {timezone.localtime().strftime('%d/%m/%Y %H:%M')} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Filtro:</b> {FILTRO_LABEL.get(filtro, filtro)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Búsqueda:</b> {_safe_str(busqueda or '(sin término)')}"
+    ]
+    
+    story.append(_construir_encabezado(logo, 'Bitácora de Vuelos', lineas_subtitulo, est_titulo, est_subtitulo))
+    story.append(Spacer(1, 10))
 
     encabezados = [
-        Paragraph('Código', celda_head),
-        Paragraph('Fecha', celda_head),
-        Paragraph('Ubicación', celda_head),
-        Paragraph('Cliente', celda_head),
-        Paragraph('Servicio', celda_head),
-        Paragraph('Dron', celda_head),
-        Paragraph('Duración', celda_head),
-        Paragraph('Estado', celda_head),
+        Paragraph('CÓDIGO', celda_head), Paragraph('FECHA', celda_head),
+        Paragraph('UBICACIÓN', celda_head), Paragraph('CLIENTE', celda_head),
+        Paragraph('SERVICIO', celda_head), Paragraph('DRON', celda_head),
+        Paragraph('DURACIÓN', celda_head), Paragraph('ESTADO', celda_head),
     ]
 
     filas = [encabezados]
     for m in misiones:
-        duracion = _calcular_duracion(m)
-        cliente = _get_cliente(m)
+        try:
+            duracion = _calcular_duracion(m)
+            cliente = _get_cliente(m)
+            filas.append([
+                Paragraph(f'MIS-{str(m.id).zfill(4)}', celda), 
+                Paragraph(_fmt_fecha(m.fecha_programada), celda),
+                Paragraph(_safe_str(m.ubicacion), celda), 
+                Paragraph(cliente, celda),
+                Paragraph(_fmt_categoria(m.categoria), celda), 
+                Paragraph(_safe_str(m.dron_asignado), celda),
+                Paragraph(_fmt_duracion(duracion), celda), 
+                Paragraph(ESTADO_LABEL.get(m.estado, _safe_str(m.estado, '—')), celda),
+            ])
+        except Exception as e:
+            print(f"Error procesando fila de misión {m.id}: {e}")
+            continue
 
-        filas.append([
-            Paragraph(f'MIS-{str(m.id).zfill(4)}', celda),
-            Paragraph(_fmt_fecha(m.fecha_programada), celda),
-            Paragraph(m.ubicacion or '—', celda),
-            Paragraph(cliente, celda),
-            Paragraph(_fmt_categoria(m.categoria), celda),
-            Paragraph(m.dron_asignado or '—', celda),
-            Paragraph(_fmt_duracion(duracion), celda),
-            Paragraph(ESTADO_LABEL.get(m.estado, m.estado), celda),
-        ])
-
-    tabla = Table(
-        filas,
-        repeatRows=1,
-        colWidths=[20 * mm, 22 * mm, 40 * mm, 35 * mm, 35 * mm, 35 * mm, 22 * mm, 25 * mm],
-    )
+    tabla = Table(filas, repeatRows=1, colWidths=[24 * mm, 24 * mm, 45 * mm, 38 * mm, 38 * mm, 38 * mm, 25 * mm, 28 * mm])
     tabla.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#03B394')),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#CBD5E1')),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F1F5F9')]),
-        ('LEFTPADDING', (0, 0), (-1, -1), 4),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ('TOPPADDING', (0, 0), (-1, -1), 3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ('BACKGROUND', (0, 0), (-1, 0), COLOR_MARCA), ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'), ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, COLOR_SUAVE]),
+        ('LINEBELOW', (0, 0), (-1, -1), 0.5, COLOR_LINEA), ('LINEBELOW', (0, 0), (-1, 0), 1.5, COLOR_MARCA),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6), ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 8), ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
     ]))
     story.append(tabla)
+    story.append(Spacer(1, 12))
+    story.append(Paragraph(f'<b>Total de vuelos mostrados:</b> {len(misiones)}', est_subtitulo))
 
-    story.append(Spacer(1, 6))
-    story.append(Paragraph(
-        f'<b>Total de vuelos filtrados:</b> {len(misiones)}',
-        subtitulo,
-    ))
-
-    def _pie(canvas, doc_):
-        canvas.saveState()
-        canvas.setFont('Helvetica', 7)
-        canvas.setFillColor(colors.HexColor('#94A3B8'))
-        ancho, _ = landscape(A4)
-        canvas.drawString(14 * mm, 8 * mm, '4 NEXUS SOLUTIONS — Bitácora de Vuelos')
-        canvas.drawRightString(
-            ancho - 14 * mm, 8 * mm,
-            f'Página {doc_.page}',
-        )
-        canvas.restoreState()
-
-    doc.build(story, onFirstPage=_pie, onLaterPages=_pie)
+    doc.build(story, onFirstPage=lambda c, d: _generar_pie_pagina(c, d, 'Bitácora de Vuelos'), onLaterPages=lambda c, d: _generar_pie_pagina(c, d, 'Bitácora de Vuelos'))
     buffer.seek(0)
     return buffer.getvalue()
 
@@ -217,110 +226,61 @@ def generar_pdf_bitacora(piloto, misiones, filtro='todos', busqueda=''):
 def generar_pdf_facturacion(piloto, registros, periodo='mensual', categoria='TODAS', total_periodo=0):
     buffer = BytesIO()
     doc = SimpleDocTemplate(
-        buffer,
-        pagesize=landscape(A4),
-        leftMargin=14 * mm,
-        rightMargin=14 * mm,
-        topMargin=14 * mm,
-        bottomMargin=18 * mm,
-        title='Facturación y Ganancias',
-        author=f'{piloto.usuario.first_name} {piloto.usuario.last_name}'.strip(),
+        buffer, pagesize=landscape(A4),
+        leftMargin=16 * mm, rightMargin=16 * mm, topMargin=16 * mm, bottomMargin=20 * mm,
+        title='Facturación y Ganancias', author='4 Nexus',
     )
 
-    styles = getSampleStyleSheet()
-    titulo = ParagraphStyle(
-        'Titulo', parent=styles['Heading1'],
-        fontSize=16, leading=20, spaceAfter=4,
-        textColor=colors.HexColor('#0F172A'),
-    )
-    subtitulo = ParagraphStyle(
-        'Subtitulo', parent=styles['Normal'],
-        fontSize=9, leading=12, textColor=colors.HexColor('#475569'),
-    )
-    celda = ParagraphStyle(
-        'Celda', parent=styles['Normal'],
-        fontSize=8.5, leading=11,
-    )
-    celda_head = ParagraphStyle(
-        'CeldaHead', parent=styles['Normal'],
-        fontSize=9, leading=11, textColor=colors.white,
-        fontName='Helvetica-Bold',
-    )
-
+    est_titulo, est_subtitulo, celda, celda_head = _estilos_comunes()
     story = []
 
-    story.append(Paragraph('Facturación y Ganancias', titulo))
-
+    logo = _obtener_logo()
     nombre_piloto = f'{piloto.usuario.first_name} {piloto.usuario.last_name}'.strip() or 'Piloto'
-    story.append(Paragraph(
-        f'<b>Piloto:</b> {nombre_piloto} &nbsp;&nbsp;|&nbsp;&nbsp; '
-        f'<b>Licencia:</b> {piloto.numero_licencia_aeronautica or "No registrada"}',
-        subtitulo,
-    ))
-    story.append(Paragraph(
-        f'<b>Generado:</b> {timezone.localtime().strftime("%d/%m/%Y %H:%M")} &nbsp;&nbsp;|&nbsp;&nbsp; '
-        f'<b>Periodo:</b> {PERIODO_LABEL.get(periodo, periodo)} &nbsp;&nbsp;|&nbsp;&nbsp; '
-        f'<b>Categoría:</b> {_fmt_categoria(categoria)}',
-        subtitulo,
-    ))
-    story.append(Spacer(1, 8))
+    
+    lineas_subtitulo = [
+        f"<b>Piloto:</b> {_safe_str(nombre_piloto)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Licencia:</b> {_safe_str(piloto.numero_licencia_aeronautica or 'No registrada')}",
+        f"<b>Generado:</b> {timezone.localtime().strftime('%d/%m/%Y %H:%M')} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Periodo:</b> {PERIODO_LABEL.get(periodo, periodo)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Categoría:</b> {_fmt_categoria(categoria)}"
+    ]
+    
+    story.append(_construir_encabezado(logo, 'Facturación y Ganancias', lineas_subtitulo, est_titulo, est_subtitulo))
+    story.append(Spacer(1, 10))
 
     encabezados = [
-        Paragraph('Fecha', celda_head),
-        Paragraph('Servicio', celda_head),
-        Paragraph('Horas', celda_head),
-        Paragraph('Monto', celda_head),
-        Paragraph('Estado', celda_head),
+        Paragraph('FECHA', celda_head), Paragraph('SERVICIO', celda_head),
+        Paragraph('HORAS', celda_head), Paragraph('MONTO', celda_head), Paragraph('ESTADO', celda_head),
     ]
 
     filas = [encabezados]
     for r in registros:
-        filas.append([
-            Paragraph(_fmt_fecha(r.get('fecha')), celda),
-            Paragraph(_fmt_categoria(r.get('categoria')), celda),
-            Paragraph(_fmt_horas_simple(r.get('horas')), celda),
-            Paragraph(_fmt_money(r.get('monto')), celda),
-            Paragraph(ESTADO_LABEL.get(r.get('estado'), r.get('estado') or '—'), celda),
-        ])
+        try:
+            filas.append([
+                Paragraph(_fmt_fecha(r.get('fecha')), celda), 
+                Paragraph(_fmt_categoria(r.get('categoria')), celda),
+                Paragraph(_fmt_horas_simple(r.get('horas')), celda), 
+                Paragraph(_fmt_money(r.get('monto')), celda),
+                Paragraph(ESTADO_LABEL.get(r.get('estado'), _safe_str(r.get('estado'), '—')), celda),
+            ])
+        except Exception as e:
+            print(f"Error procesando fila de facturación: {e}")
+            continue
 
-    tabla = Table(
-        filas,
-        repeatRows=1,
-        colWidths=[32 * mm, 95 * mm, 32 * mm, 42 * mm, 35 * mm],
-    )
+    tabla = Table(filas, repeatRows=1, colWidths=[35 * mm, 125 * mm, 35 * mm, 40 * mm, 32 * mm])
     tabla.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#03B394')),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('ALIGN', (2, 0), (3, -1), 'RIGHT'),
-        ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#CBD5E1')),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F1F5F9')]),
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('BACKGROUND', (0, 0), (-1, 0), COLOR_MARCA), ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('ALIGN', (2, 0), (3, -1), 'RIGHT'), ('ALIGN', (0, 0), (1, -1), 'LEFT'),
+        ('ALIGN', (-1, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'), ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, COLOR_SUAVE]),
+        ('LINEBELOW', (0, 0), (-1, -1), 0.5, COLOR_LINEA), ('LINEBELOW', (0, 0), (-1, 0), 1.5, COLOR_MARCA),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6), ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 8), ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
     ]))
     story.append(tabla)
-
-    story.append(Spacer(1, 8))
+    story.append(Spacer(1, 12))
     story.append(Paragraph(
         f'<b>Servicios registrados:</b> {len(registros)} &nbsp;&nbsp;|&nbsp;&nbsp; '
-        f'<b>Total del periodo:</b> {_fmt_money(total_periodo)}',
-        subtitulo,
+        f'<b>Total del periodo:</b> <font color="#0E5E6F">{_fmt_money(total_periodo)}</font>', est_subtitulo,
     ))
 
-    def _pie(canvas, doc_):
-        canvas.saveState()
-        canvas.setFont('Helvetica', 7)
-        canvas.setFillColor(colors.HexColor('#94A3B8'))
-        ancho, _ = landscape(A4)
-        canvas.drawString(14 * mm, 8 * mm, '4 NEXUS SOLUTIONS — Facturación y Ganancias')
-        canvas.drawRightString(
-            ancho - 14 * mm, 8 * mm,
-            f'Página {doc_.page}',
-        )
-        canvas.restoreState()
-
-    doc.build(story, onFirstPage=_pie, onLaterPages=_pie)
+    doc.build(story, onFirstPage=lambda c, d: _generar_pie_pagina(c, d, 'Facturación y Ganancias'), onLaterPages=lambda c, d: _generar_pie_pagina(c, d, 'Facturación y Ganancias'))
     buffer.seek(0)
     return buffer.getvalue()

@@ -61,11 +61,11 @@ const adaptServicioToProduct = (servicio) => ({
 });
 
 const HERO_IMAGES = [
-    "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/Autel_EVO_II_Pro_V3_4_3.png",
-    "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/Autel_EVO_Nano%2B_4_3.png",
-    "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/DJI_Air_3_4_3.png",
+    "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/Autel_EVO_Lite%2B_4_3.png",
     "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/DJI_Inspire_3_4_3.png",
-    "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/DJI_Mavic_Air_2S_4_3.png"
+    "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/DJI_Mini_3_4_3.png",
+    "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/Eachine_E010_4_3.png",
+    "https://storage.googleapis.com/cursopractica-imagenes-2026/img_drones/Holy_Stone_HS210_4_3.png"
 ];
 
 const scrollAnchorStyle = { scrollMarginTop: '80px' };

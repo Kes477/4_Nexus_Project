@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import ActivarCuenta from './pages/ActivarCuenta';
 import { Routes, Route } from 'react-router-dom';
 import RutaProtegida from './components/auth/RutaProtegida';
@@ -14,6 +15,7 @@ import Suscription from './pages/Suscription';
 import Services from './pages/Services';
 import FormularioContacto from './pages/FormularioContacto';
 import NotFound from './pages/NotFound';
+import Offline from './pages/Offline';
 
 // LAYOUTS
 import { ClienteLayout } from './layouts/ClienteLayout';
@@ -71,6 +73,27 @@ import TecnicoSoporte from './pages/tecnico/TecnicoSoporte';
 // COMPONENTE PRINCIPAL
 function App() {
   const { cerrarSesion } = useSesion();
+  
+  // --- LÓGICA DE DETECCIÓN DE RED ---
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Si no hay internet, mostramos la pantalla de Offline
+  if (!isOnline) {
+    return <Offline />;
+  }
 
   return (
     <Routes>

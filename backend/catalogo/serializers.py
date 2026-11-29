@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import (
-    Articulo, AtributoVariante, Categoria, ImagenArticulo,
+    Articulo, AtributoVariante, Categoria, ImagenProducto,
     Producto, Variante, Resenia, Suscripcion, EspecificacionProducto
 )
 
@@ -9,9 +9,9 @@ class CategoriaSerializer(serializers.ModelSerializer):
         model = Categoria
         fields = ['id', 'nombre', 'descripcion', 'categoria_padre']
 
-class ImagenArticuloSerializer(serializers.ModelSerializer):
+class ImagenProductoSerializer(serializers.ModelSerializer):
     class Meta:
-        model = ImagenArticulo
+        model = ImagenProducto
         fields = ['id', 'url_imagen', 'imagen_principal', 'orden']
 
 class AtributoVarianteSerializer(serializers.ModelSerializer):
@@ -41,11 +41,9 @@ class VarianteSerializer(serializers.ModelSerializer):
         return str(tarifa.precio_dia) if tarifa is not None and tarifa.activa else None
 
 class ArticulosSerializer(serializers.ModelSerializer):
-    imagenes = ImagenArticuloSerializer(many=True, read_only=True)
-
     class Meta:
         model = Articulo
-        fields = ['marca', 'modelo', 'peso_kg', 'dimensiones', 'tiempo_vuelo_max_min', 'alcance_max_km', 'imagenes']
+        fields = ['marca', 'modelo', 'peso_kg', 'dimensiones', 'tiempo_vuelo_max_min', 'alcance_max_km']
 
 class SuscripcionSerializer(serializers.ModelSerializer):
     class Meta:
@@ -63,6 +61,7 @@ class ProductoListaSerializer(serializers.ModelSerializer):
     precio_desde = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     disponible = serializers.BooleanField(read_only=True)
     imagen_principal = serializers.SerializerMethodField()
+    imagenes = ImagenProductoSerializer(many=True, read_only=True)
     suscripcion = SuscripcionSerializer(read_only=True, allow_null=True)
     especificaciones = EspecificacionProductoSerializer(many=True, read_only=True)
     peso_kg = serializers.SerializerMethodField()
@@ -71,18 +70,16 @@ class ProductoListaSerializer(serializers.ModelSerializer):
         model = Producto
         fields = [
             'id', 'nombre', 'descripcion', 'categoria', 'tipo_producto',
-            'marca', 'precio_desde', 'disponible', 'imagen_principal',
+            'marca', 'precio_desde', 'disponible', 'imagen_principal', 'imagenes',
             'suscripcion', 'especificaciones', 'es_destacado', 'peso_kg'
         ]
 
     def get_imagen_principal(self, obj):
-        articulo = getattr(obj, 'articulo', None)
-        if articulo is None:
-            return None
-        for imagen in articulo.imagenes.all():
+        imagenes = list(obj.imagenes.all())
+        for imagen in imagenes:
             if imagen.imagen_principal:
                 return imagen.url_imagen
-        return None
+        return imagenes[0].url_imagen if imagenes else None
 
     def get_peso_kg(self, obj):
         articulo = getattr(obj, 'articulo', None)
@@ -118,3 +115,120 @@ class ReseniaSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({'mision': 'Ya has calificado esta misión anteriormente.'})
 
         return attrs
+
+class VarianteAdminSerializer(serializers.ModelSerializer):
+    id = serializers.IntegerField(required=False)
+    sku = serializers.CharField(max_length=50)
+    atributos = AtributoVarianteSerializer(many=True, required=False)
+
+    class Meta:
+        model = Variante
+        fields = ['id', 'sku', 'precio', 'atributos']
+
+class ArticuloAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Articulo
+        fields = ['marca', 'modelo', 'peso_kg', 'dimensiones', 'tiempo_vuelo_max_min', 'alcance_max_km']
+
+class ProductoAdminSerializer(serializers.ModelSerializer):
+    categoria_nombre = serializers.CharField(source='categoria.nombre', read_only=True)
+    articulo = ArticuloAdminSerializer(required=False, allow_null=True)
+    suscripcion = SuscripcionSerializer(required=False, allow_null=True)
+    imagenes = ImagenProductoSerializer(many=True, required=False)
+    especificaciones = EspecificacionProductoSerializer(many=True, required=False)
+    variantes = VarianteAdminSerializer(many=True, required=False)
+
+    class Meta:
+        model = Producto
+        fields = [
+            'id', 'categoria', 'categoria_nombre', 'nombre', 'descripcion',
+            'tipo_producto', 'activo', 'es_destacado', 'fecha_publicacion',
+            'mostrar_en_landing', 'orden_landing', 'articulo', 'suscripcion',
+            'imagenes', 'especificaciones', 'variantes'
+        ]
+
+    def validate_variantes(self, value):
+        skus_vistos = set()
+        for var in value:
+            sku = var.get('sku', '').strip()
+            var_id = var.get('id')
+            if sku in skus_vistos:
+                raise serializers.ValidationError(f'El SKU "{sku}" está repetido.')
+            skus_vistos.add(sku)
+            qs = Variante.objects.filter(sku=sku)
+            if var_id:
+                qs = qs.exclude(id=var_id)
+            elif self.instance:
+                qs = qs.exclude(producto=self.instance)
+            if qs.exists():
+                raise serializers.ValidationError(f'Ya existe otra variante con el SKU "{sku}".')
+        return value
+
+    def _guardar_relaciones(self, producto, articulo_data, suscripcion_data, imagenes_data, especificaciones_data, variantes_data):
+        if producto.tipo_producto == Producto.Tipo.ARTICULO:
+            Suscripcion.objects.filter(producto=producto).delete()
+            if articulo_data is not None:
+                Articulo.objects.update_or_create(producto=producto, defaults=articulo_data)
+        elif producto.tipo_producto == Producto.Tipo.SUSCRIPCION:
+            Articulo.objects.filter(producto=producto).delete()
+            if suscripcion_data is not None:
+                Suscripcion.objects.update_or_create(producto=producto, defaults=suscripcion_data)
+        else:
+            Articulo.objects.filter(producto=producto).delete()
+            Suscripcion.objects.filter(producto=producto).delete()
+
+        if imagenes_data is not None:
+            producto.imagenes.all().delete()
+            for idx, img in enumerate(imagenes_data):
+                img_copy = dict(img)
+                img_copy.pop('id', None)
+                img_copy.setdefault('orden', idx)
+                ImagenProducto.objects.create(producto=producto, **img_copy)
+
+        if especificaciones_data is not None:
+            producto.especificaciones.all().delete()
+            for esp in especificaciones_data:
+                EspecificacionProducto.objects.create(producto=producto, **esp)
+
+        if variantes_data is not None:
+            ids_enviados = [v.get('id') for v in variantes_data if v.get('id')]
+            producto.variantes.exclude(id__in=ids_enviados).delete()
+            for var in variantes_data:
+                var_copy = dict(var)
+                var_id = var_copy.pop('id', None)
+                atributos_data = var_copy.pop('atributos', [])
+                if var_id and Variante.objects.filter(id=var_id, producto=producto).exists():
+                    variante = Variante.objects.get(id=var_id, producto=producto)
+                    variante.sku = var_copy['sku']
+                    variante.precio = var_copy['precio']
+                    variante.save()
+                else:
+                    variante = Variante.objects.create(producto=producto, **var_copy)
+                variante.atributos.all().delete()
+                for attr in atributos_data:
+                    AtributoVariante.objects.create(variante=variante, **attr)
+
+    def create(self, validated_data):
+        articulo_data = validated_data.pop('articulo', None)
+        suscripcion_data = validated_data.pop('suscripcion', None)
+        imagenes_data = validated_data.pop('imagenes', [])
+        especificaciones_data = validated_data.pop('especificaciones', [])
+        variantes_data = validated_data.pop('variantes', [])
+
+        producto = Producto.objects.create(**validated_data)
+        self._guardar_relaciones(producto, articulo_data, suscripcion_data, imagenes_data, especificaciones_data, variantes_data)
+        return producto
+
+    def update(self, instance, validated_data):
+        articulo_data = validated_data.pop('articulo', None)
+        suscripcion_data = validated_data.pop('suscripcion', None)
+        imagenes_data = validated_data.pop('imagenes', None)
+        especificaciones_data = validated_data.pop('especificaciones', None)
+        variantes_data = validated_data.pop('variantes', None)
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        self._guardar_relaciones(instance, articulo_data, suscripcion_data, imagenes_data, especificaciones_data, variantes_data)
+        return instance
