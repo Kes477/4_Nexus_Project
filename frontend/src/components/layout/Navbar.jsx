@@ -1,12 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import {
-  ChevronDown, User, LogOut, LayoutDashboard, CreditCard, Plane, MessageSquare,
-  Navigation, Sun, Moon, Package, Wrench, Bell, Check, Trash2, X, AlertTriangle,
-  ShieldCheck, ThumbsUp, ShoppingCart, Home, Users, Mail, History, Tag, Receipt,
-  Star, ClipboardList, Workflow, BookOpen, Shield, Briefcase, Headset,
-  ClipboardCheck, Layers, Box, Palette
-} from 'lucide-react';
+import { ChevronDown, User, LogOut, LayoutDashboard, CreditCard, Plane, MessageSquare, Navigation, Sun, Moon, Package, Wrench, Bell, Check, Trash2, X, AlertTriangle, ShieldCheck, ThumbsUp, ShoppingCart, Home, Users, Mail, History, Tag, Receipt, Star, ClipboardList, Workflow, BookOpen, Shield, Briefcase, Headset, ClipboardCheck, Layers, Box, Palette, BarChart3 } from 'lucide-react';
 import { Button, Modal } from '../ui';
 import { useSesion } from '../../hooks/useSesion';
 import { obtenerPaneles } from '../../config/paneles';
