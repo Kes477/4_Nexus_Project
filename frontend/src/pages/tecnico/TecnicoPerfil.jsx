@@ -1000,10 +1000,62 @@ export default function TecnicoPerfil({ onLogout }) {
         </form>
       </Modal>
 
-      <Modal isOpen={modal === 'password'} onClose={cerrarModal} title="Cambiar Contraseña">
+<Modal
+        isOpen={isPatternModalOpen}
+        onClose={() => setIsPatternModalOpen(false)}
+        title="Seleccionar Fondo de Cabecera"
+        style={{ width: '1040px', maxWidth: '95vw' }}
+      >
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+          gap: '14px',
+          paddingTop: '4px'
+        }}>
+          {PATRONES.map((patron) => (
+            <div
+              key={patron.id}
+              onClick={() => handlePatternChange(patron.id)}
+              style={{
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+                alignItems: 'center'
+              }}
+            >
+              <div
+                className={patron.id}
+                style={{
+                  width: '100%',
+                  height: '68px',
+                  borderRadius: '8px',
+                  border: selectedPattern === patron.id ? '3px solid var(--color-primary)' : '1px solid var(--light-gray)',
+                  boxShadow: selectedPattern === patron.id ? '0 0 0 2px var(--color-primary)' : 'none',
+                  transition: 'transform 0.2s',
+                  transform: selectedPattern === patron.id ? 'scale(1.03)' : 'scale(1)'
+                }}
+              />
+              <span style={{ fontSize: '11px', textAlign: 'center', fontWeight: selectedPattern === patron.id ? 'bold' : 'normal' }}>
+                {patron.nombre}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
+          <Button variant="outline-dark" size="sm" onClick={() => setIsPatternModalOpen(false)}>
+            Cerrar
+          </Button>
+        </div>
+      </Modal>
+
+<Modal isOpen={modal === 'password'} onClose={cerrarModal} title="Cambiar Contraseña">
         <form onSubmit={handleCambiarPassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {passwordError && (
             <Alert type="danger" title="Atención" message={passwordError} onClose={() => setPasswordError(null)} />
+          )}
+          {passwordSuccess && (
+            <Alert type="success" title="Listo" message={passwordSuccess} onClose={() => setPasswordSuccess(null)} />
           )}
 
           <div>
@@ -1036,7 +1088,7 @@ export default function TecnicoPerfil({ onLogout }) {
                 <i className={`fas ${showNueva ? 'fa-eye-slash' : 'fa-eye'}`}></i>
               </button>
             </div>
-            
+
             <div style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <CheckItem label="8+ caracteres" isValid={passChecks.length} />
               <CheckItem label="Mayúscula" isValid={passChecks.upper} />
@@ -1061,12 +1113,16 @@ export default function TecnicoPerfil({ onLogout }) {
               </button>
             </div>
             {passwordsMatch && passwordForm.passwordConfirmar.length > 0 && (
-              <span style={{ fontSize: '11px', color: 'var(--color-success)', marginTop: '4px', display: 'block' }}>Las contraseñas coinciden.</span>
+              <span style={{ fontSize: '11px', color: 'var(--color-success)', marginTop: '4px', display: 'block' }}>
+                Las contraseñas coinciden.
+              </span>
             )}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '16px', borderTop: '1px solid var(--light-gray)', marginTop: '8px' }}>
-            <Button variant="outline-dark" size="sm" type="button" onClick={cerrarModal}>Cancelar</Button>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+            <Button variant="outline-dark" size="sm" type="button" onClick={cerrarModal}>
+              Cancelar
+            </Button>
             <Button variant="primary" size="sm" type="submit" disabled={isSavingPassword || !canSubmitPassword}>
               <Lock size={14} style={{ marginRight: '6px' }} /> {isSavingPassword ? 'Guardando...' : 'Cambiar Contraseña'}
             </Button>

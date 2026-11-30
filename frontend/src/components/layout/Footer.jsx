@@ -8,6 +8,10 @@ const Footer = () => {
     const { theme } = useTheme();
     const isLight = theme === 'light';
 
+    const openSocialTab = (path) => {
+        window.open(path, '_blank', 'noopener,noreferrer');
+    };
+
     return (
         <footer style={{ background: 'var(--bg-color)', borderTop: '1px solid var(--light-gray)', padding: '20px 20px' }}>
             <div className="section-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '40px', marginBottom: '40px' }}>
@@ -31,16 +35,19 @@ const Footer = () => {
                             icon="fa-instagram"
                             iconType="fab"
                             customColor="#E1306C"
+                            onClick={() => openSocialTab('/instagram')}
                         />
                         <IconButton
                             icon="fa-facebook-f"
                             iconType="fab"
                             customColor="#1877F2"
+                            onClick={() => openSocialTab('/facebook')}
                         />
                         <IconButton
                             icon="fa-linkedin-in"
                             iconType="fab"
                             customColor="#0A66C2"
+                            onClick={() => openSocialTab('/linkedin')}
                         />
                     </div>
                 </div>
