@@ -14,6 +14,9 @@ import Catalog from './pages/Catalog';
 import Suscription from './pages/Suscription';
 import Services from './pages/Services';
 import FormularioContacto from './pages/FormularioContacto';
+import Facebook from './pages/Facebook';
+import Instagram from './pages/Instagram';
+import LinkedIn from './pages/LinkedIn';
 import NotFound from './pages/NotFound';
 import Offline from './pages/Offline';
 
@@ -73,7 +76,7 @@ import TecnicoSoporte from './pages/tecnico/TecnicoSoporte';
 // COMPONENTE PRINCIPAL
 function App() {
   const { cerrarSesion } = useSesion();
-  
+
   // --- LÓGICA DE DETECCIÓN DE RED ---
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
@@ -105,7 +108,9 @@ function App() {
       <Route path="/suscription" element={<Suscription />} />
       <Route path="/services" element={<Services />} />
       <Route path="/formulario-contacto" element={<FormularioContacto />} />
-   
+      <Route path="/facebook" element={<Facebook />} />
+      <Route path="/instagram" element={<Instagram />} />
+      <Route path="/linkedin" element={<LinkedIn />} />
 
       {/* SELECCIÓN DE PANEL (PROTEGIDA) */}
       <Route
@@ -125,7 +130,7 @@ function App() {
           <Route path="drones" element={<ClienteDrones />} />
           <Route path="servicios" element={<ClienteServicios />} />
           <Route path="historial" element={<ClienteHistorial />} />
-          <Route path="alquilar" element={<ClienteAlquilar/>}/>
+          <Route path="alquilar" element={<ClienteAlquilar />} />
           <Route path="soporte" element={<ClienteSoporte />} />
           <Route path="perfil" element={<ClientePerfil onLogout={cerrarSesion} />} />
           <Route path="equipos" element={<ClienteEquipos />} />
@@ -134,7 +139,6 @@ function App() {
           <Route path="carrito" element={<ClienteCarrito />} />
           <Route path="checkout" element={<ClienteCheckout />} />
           <Route path="pedidos" element={<ClientePedidos />} />
-          
         </Route>
       </Route>
 
@@ -162,10 +166,10 @@ function App() {
             element={
               <RutaProtegida
                 permisos={[
-                    'inventario.view_almacen',
-                    'inventario.view_inventario',
-                    'inventario.view_movimientoinventario',
-                    'inventario.view_estadodron'
+                  'inventario.view_almacen',
+                  'inventario.view_inventario',
+                  'inventario.view_movimientoinventario',
+                  'inventario.view_estadodron',
                 ]}
               >
                 <AdminInventario />
@@ -253,7 +257,7 @@ function App() {
               </RutaProtegida>
             }
           />
-            <Route
+          <Route
             path="reportes"
             element={
               <RutaProtegida rol="admin">
@@ -263,8 +267,6 @@ function App() {
           />
         </Route>
       </Route>
-        
-
 
       {/* RUTAS PRIVADAS DEL PILOTO */}
       <Route element={<RutaProtegida rol="piloto" />}>
@@ -282,7 +284,7 @@ function App() {
       {/* RUTAS PRIVADAS DEL TÉCNICO */}
       <Route element={<RutaProtegida rol="tecnico" />}>
         <Route path="/tecnico" element={<TecnicoLayout />}>
-        <Route index element={<TecnicoDashboard />} />
+          <Route index element={<TecnicoDashboard />} />
           <Route index element={<TecnicoOrdenes />} />
           <Route path="ordenes" element={<TecnicoOrdenes />} />
           <Route path="soporte" element={<TecnicoSoporte />} />
