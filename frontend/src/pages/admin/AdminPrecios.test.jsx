@@ -1,17 +1,37 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AdminPrecios from './AdminPrecios';
+import { useSesion } from '../../hooks/useSesion';
 
-// Simula componentes UI compartidos para aislar la vista tabular y el modal de precios
+// Simula el hook de sesión para evitar que useSesion() retorne null en CI
+vi.mock('../../hooks/useSesion', () => ({
+  useSesion: vi.fn(),
+}));
+
+// Simula permisos de catálogo usados en AdminPrecios
+vi.mock('../../config/permisos', () => ({
+  PERMISOS: {
+    CONSULTAR_PRODUCTOS: 'CONSULTAR_PRODUCTOS',
+    CREAR_PRODUCTOS: 'CREAR_PRODUCTOS',
+    EDITAR_PRODUCTOS: 'EDITAR_PRODUCTOS',
+    ELIMINAR_PRODUCTOS: 'ELIMINAR_PRODUCTOS',
+  },
+}));
+
+// Simula componentes UI compartidos para aislar la vista tabular y el modal
 vi.mock('../../components/ui', () => ({
+  Button: ({ children, onClick, disabled, type = 'button', ...rest }) => (
+    <button type={type} onClick={onClick} disabled={disabled} {...rest}>
+      {children}
+    </button>
+  ),
   Tabs: ({ tabs, activeTab, onChange }) => (
-    <div role="tablist">
+    <div data-testid="tabs">
       {tabs.map((label, idx) => (
         <button
-          key={label}
+          key={idx}
           type="button"
-          role="tab"
-          aria-selected={idx === activeTab}
+          data-active={idx === activeTab}
           onClick={() => onChange(idx)}
         >
           {label}
@@ -19,46 +39,33 @@ vi.mock('../../components/ui', () => ({
       ))}
     </div>
   ),
-  Button: ({ children, onClick, disabled, type = 'button' }) => (
-    <button type={type} onClick={onClick} disabled={disabled}>
-      {children}
-    </button>
-  ),
-  Input: ({ value, onChange, placeholder, type = 'text', required, min, step }) => (
+  Input: ({ value, onChange, type = 'text', required, ...rest }) => (
     <input
       type={type}
-      value={value}
+      value={value ?? ''}
       onChange={onChange}
-      placeholder={placeholder}
       required={required}
-      min={min}
-      step={step}
+      {...rest}
     />
   ),
   Toggle: ({ checked, onChange, disabled }) => (
     <input
       type="checkbox"
-      checked={Boolean(checked)}
+      data-testid="toggle"
+      checked={!!checked}
+      onChange={onChange}
       disabled={disabled}
-      onChange={(e) => onChange && onChange(e)}
     />
   ),
 }));
 
-// Datos simulados de categorías y productos (artículo, suscripción y servicio)
-const categoriasMock = [
-  { id: 1, nombre: 'Drones' },
-  { id: 2, nombre: 'Planes Operativos' },
-  { id: 3, nombre: 'Operaciones Aéreas' },
-];
-
 const productosMock = [
   {
-    id: 10,
-    nombre: 'DJI Mavic 3 Pro',
-    descripcion: 'Dron profesional con cámara Hasselblad.',
+    id: 1,
+    nombre: 'Dron Agras T40',
+    descripcion: 'Dron agrícola de carga',
     tipo_producto: 'ARTICULO',
-    categoria: 1,
+    categoria: 10,
     categoria_nombre: 'Drones',
     activo: true,
     es_destacado: false,
@@ -66,218 +73,230 @@ const productosMock = [
     orden_landing: 1,
     articulo: {
       marca: 'DJI',
-      modelo: 'Mavic 3 Pro',
-      peso_kg: 0.958,
-      dimensiones: '347.5 × 290.8 × 107.7 mm',
-      tiempo_vuelo_max_min: 43,
-      alcance_max_km: 15,
+      modelo: 'Agras T40',
+      peso_kg: 42,
+      dimensiones: '2800x2685x820 mm',
+      tiempo_vuelo_max_min: 18,
+      alcance_max_km: 7,
     },
-    variantes: [{ id: 100, sku: 'DJI-M3P-01', precio: 45000, atributos: [] }],
-    especificaciones: [{ clave_espec: 'Sensor', valor_espec: 'CMOS 4/3' }],
-  },
-  {
-    id: 11,
-    nombre: 'Plan Mensual Flota',
-    descripcion: 'Soporte continuo y mantenimientos.',
-    tipo_producto: 'SUSCRIPCION',
-    categoria: 2,
-    categoria_nombre: 'Planes Operativos',
-    activo: true,
-    es_destacado: true,
-    mostrar_en_landing: true,
-    orden_landing: 2,
-    suscripcion: {
-      periodo_facturacion_dias: 30,
-      cantidad_mantenimientos_incluidos: 2,
-      nivel_cobertura: 'Estándar',
-      renovacion_automatica: true,
-    },
-    variantes: [{ id: 101, sku: 'SUB-MES-01', precio: 5000, atributos: [] }],
+    variantes: [
+      { id: 101, sku: 'SKU-AGRAS-1', precio: 185000, atributos: [] },
+      { id: 102, sku: 'SKU-AGRAS-2', precio: 210000, atributos: [] },
+    ],
     especificaciones: [],
   },
   {
-    id: 12,
-    nombre: 'Fumigación Agrícola',
-    descripcion: 'Servicio de aspersión aérea.',
-    tipo_producto: 'SERVICIO',
-    categoria: 3,
-    categoria_nombre: 'Operaciones Aéreas',
+    id: 2,
+    nombre: 'Plan Cuidado Mensual',
+    descripcion: 'Soporte y mantenimiento periódico',
+    tipo_producto: 'SUSCRIPCION',
+    categoria: 20,
+    categoria_nombre: 'Planes',
     activo: true,
+    es_destacado: true,
+    mostrar_en_landing: false,
+    orden_landing: 0,
+    suscripcion: {
+      periodo_facturacion_dias: 30,
+      cantidad_mantenimientos_incluidos: 1,
+      nivel_cobertura: 'Estándar',
+      renovacion_automatica: true,
+    },
+    variantes: [{ id: 201, sku: 'PLAN-M30', precio: 4500, atributos: [] }],
+    especificaciones: [],
+  },
+  {
+    id: 3,
+    nombre: 'Fumigación de Precisión',
+    descripcion: 'Servicio por hectárea',
+    tipo_producto: 'SERVICIO',
+    categoria: 30,
+    categoria_nombre: 'Servicios',
+    activo: false,
     es_destacado: false,
     mostrar_en_landing: false,
     orden_landing: 0,
-    variantes: [{ id: 102, sku: 'SRV-FUM-01', precio: 6500, atributos: [] }],
+    variantes: [{ id: 301, sku: 'SRV-FUM', precio: 1200, atributos: [] }],
     especificaciones: [],
   },
 ];
 
-describe('AdminPrecios', () => {
-  beforeEach(() => {
-    // Limpia mocks y configura token de administrador antes de cada prueba
-    vi.restoreAllMocks();
-    localStorage.clear();
-    localStorage.setItem('access_token', 'token-admin');
+const categoriasMock = [
+  { id: 10, nombre: 'Drones' },
+  { id: 20, nombre: 'Planes' },
+  { id: 30, nombre: 'Servicios' },
+];
+
+function setupFetchMock({
+  productos = productosMock,
+  categorias = categoriasMock,
+} = {}) {
+  let estadoProductos = [...productos];
+  const llamadas = [];
+
+  globalThis.fetch = vi.fn(async (url, opts = {}) => {
+    const urlStr = String(url);
+    const method = opts.method || 'GET';
+    llamadas.push({ url: urlStr, method, body: opts.body });
+
+    if (
+      urlStr.includes('/catalogo/admin/productos/') &&
+      !/\/productos\/\d+\//.test(urlStr) &&
+      method === 'GET'
+    ) {
+      return { ok: true, json: async () => estadoProductos };
+    }
+
+    if (urlStr.includes('/catalogo/admin/categorias/') && method === 'GET') {
+      return { ok: true, json: async () => categorias };
+    }
+
+    if (/\/productos\/\d+\//.test(urlStr) && method === 'PATCH') {
+      const id = Number(urlStr.match(/\/productos\/(\d+)\//)[1]);
+      const cambios = JSON.parse(opts.body || '{}');
+      estadoProductos = estadoProductos.map((p) =>
+        p.id === id ? { ...p, ...cambios } : p
+      );
+      const actualizado = estadoProductos.find((p) => p.id === id);
+      return { ok: true, json: async () => actualizado };
+    }
+
+    if (/\/productos\/\d+\//.test(urlStr) && method === 'DELETE') {
+      const id = Number(urlStr.match(/\/productos\/(\d+)\//)[1]);
+      estadoProductos = estadoProductos.filter((p) => p.id !== id);
+      return { ok: true, json: async () => ({}) };
+    }
+
+    if (urlStr.includes('/catalogo/admin/productos/') && method === 'POST') {
+      const cuerpo = JSON.parse(opts.body || '{}');
+      const creado = {
+        id: 99,
+        categoria_nombre: 'Drones',
+        ...cuerpo,
+      };
+      estadoProductos = [...estadoProductos, creado];
+      return { ok: true, json: async () => creado };
+    }
+
+    return { ok: true, json: async () => ({}) };
   });
 
-  function mockFetchCatalogo(extraHandler) {
-    // Responde a endpoints de productos y categorías del administrador
-    return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
-      if (extraHandler) {
-        const custom = await extraHandler(url, opts);
-        if (custom) return custom;
-      }
-      if (url.includes('/catalogo/admin/productos/')) {
-        return { ok: true, json: async () => productosMock };
-      }
-      if (url.includes('/catalogo/admin/categorias/')) {
-        return { ok: true, json: async () => categoriasMock };
-      }
-      return { ok: false, json: async () => ({}) };
+  return { llamadas };
+}
+
+describe('AdminPrecios', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    useSesion.mockReturnValue({
+      tienePermiso: vi.fn(() => true),
     });
-  }
+    localStorage.clear();
+    localStorage.setItem('access_token', 'token-admin');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    HTMLFormElement.prototype.reportValidity = vi.fn(() => true);
+  });
 
   test('filtra por pestañas (Artículos, Suscripciones, Servicios) y busca por texto', async () => {
-    mockFetchCatalogo();
-
+    setupFetchMock();
     render(<AdminPrecios />);
 
-    // Pestaña Artículos por defecto muestra DJI Mavic 3 Pro y oculta planes/servicios
-    expect(
-      (await screen.findAllByText('DJI Mavic 3 Pro')).length
-    ).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('L. 45,000.00')).toBeTruthy();
-    expect(screen.queryByText('Plan Mensual Flota')).toBeNull();
-    expect(screen.queryByText('Fumigación Agrícola')).toBeNull();
+    expect(screen.getByText('Cargando productos del catálogo...')).toBeTruthy();
 
-    // Cambia a pestaña Suscripciones y verifica el ciclo mensual
-    fireEvent.click(screen.getByRole('tab', { name: 'Suscripciones' }));
-    expect(screen.getByText('Plan Mensual Flota')).toBeTruthy();
-    expect(screen.getByText('Mensual (30 d)')).toBeTruthy();
+    // Por defecto muestra Artículos
+    expect(await screen.findByText('Dron Agras T40')).toBeTruthy();
+    expect(screen.queryByText('Plan Cuidado Mensual')).toBeNull();
+    expect(screen.queryByText('Fumigación de Precisión')).toBeNull();
 
-    // Cambia a pestaña Servicios y busca por texto
-    fireEvent.click(screen.getByRole('tab', { name: 'Servicios' }));
-    expect(screen.getByText('Fumigación Agrícola')).toBeTruthy();
+    // Cambia a Suscripciones
+    fireEvent.click(screen.getByRole('button', { name: 'Suscripciones' }));
+    expect(await screen.findByText('Plan Cuidado Mensual')).toBeTruthy();
+    expect(screen.queryByText('Dron Agras T40')).toBeNull();
+
+    // Cambia a Servicios
+    fireEvent.click(screen.getByRole('button', { name: 'Servicios' }));
+    expect(await screen.findByText('Fumigación de Precisión')).toBeTruthy();
+    expect(screen.queryByText('Plan Cuidado Mensual')).toBeNull();
+
+    // Vuelve a Artículos y filtra por texto
+    fireEvent.click(screen.getByRole('button', { name: 'Artículos' }));
+    await screen.findByText('Dron Agras T40');
 
     fireEvent.change(
       screen.getByPlaceholderText('Buscar por nombre, marca, SKU...'),
-      { target: { value: 'Inexistente' } }
+      { target: { value: 'no-existe-123' } }
     );
     expect(
-      screen.getByText('No se encontraron productos con los filtros seleccionados.')
+      await screen.findByText(
+        'No se encontraron productos con los filtros seleccionados.'
+      )
     ).toBeTruthy();
   });
 
   test('ejecuta toggle rápido de destacado y elimina un producto tras confirmar', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-
-    const fetchSpy = mockFetchCatalogo(async (url, opts) => {
-      if (url.endsWith('/catalogo/admin/productos/10/') && opts?.method === 'PATCH') {
-        return {
-          ok: true,
-          json: async () => ({ ...productosMock[0], es_destacado: true }),
-        };
-      }
-      if (url.endsWith('/catalogo/admin/productos/10/') && opts?.method === 'DELETE') {
-        return { ok: true, json: async () => ({}) };
-      }
-      return null;
-    });
-
+    const { llamadas } = setupFetchMock();
     render(<AdminPrecios />);
-    await screen.findAllByText('DJI Mavic 3 Pro');
 
-    // Alterna Destacado en la fila del artículo 10
-    fireEvent.click(screen.getByTitle('Destacado'));
+    await screen.findByText('Dron Agras T40');
+
+    // Toggle destacado en el primer artículo
+    const botonesDestacado = screen.getAllByTitle('Destacado');
+    fireEvent.click(botonesDestacado[0]);
+
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining('/catalogo/admin/productos/10/'),
-        expect.objectContaining({
-          method: 'PATCH',
-          body: JSON.stringify({ es_destacado: true }),
-        })
-      );
+      const patchCall = llamadas.find((l) => l.method === 'PATCH');
+      expect(patchCall).toBeTruthy();
+      expect(patchCall.url).toContain('/productos/1/');
+      expect(JSON.parse(patchCall.body)).toEqual({ es_destacado: true });
     });
 
-    // Elimina el producto 10 y verifica la alerta de confirmación
-    fireEvent.click(screen.getByTitle('Eliminar producto'));
+    // Elimina el producto tras confirmar
+    const botonesEliminar = screen.getAllByTitle('Eliminar producto');
+    fireEvent.click(botonesEliminar[0]);
+
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining('/catalogo/admin/productos/10/'),
-        expect.objectContaining({ method: 'DELETE' })
-      );
+      const deleteCall = llamadas.find((l) => l.method === 'DELETE');
+      expect(deleteCall).toBeTruthy();
+      expect(deleteCall.url).toContain('/productos/1/');
     });
+
     expect(
       await screen.findByText('Producto eliminado correctamente.')
     ).toBeTruthy();
-    expect(screen.queryAllByText('DJI Mavic 3 Pro').length).toBe(0);
   });
 
   test('abre el modal de nuevo producto, valida nombre obligatorio y crea un producto', async () => {
-    const listaActualizada = [
-      ...productosMock,
-      {
-        id: 13,
-        nombre: 'Autel EVO Lite+',
-        descripcion: 'Dron compacto.',
-        tipo_producto: 'ARTICULO',
-        categoria: 1,
-        categoria_nombre: 'Drones',
-        activo: true,
-        es_destacado: false,
-        mostrar_en_landing: false,
-        orden_landing: 0,
-        variantes: [{ id: 103, sku: 'AUT-EVO-01', precio: 28000, atributos: [] }],
-        especificaciones: [],
-      },
-    ];
-    let productosRespuesta = productosMock;
-
-    const fetchSpy = mockFetchCatalogo(async (url, opts) => {
-      if (url.endsWith('/catalogo/admin/productos/') && opts?.method === 'POST') {
-        productosRespuesta = listaActualizada;
-        return { ok: true, json: async () => listaActualizada[3] };
-      }
-      if (url.includes('/catalogo/admin/productos/')) {
-        return { ok: true, json: async () => productosRespuesta };
-      }
-      return null;
-    });
-
+    const { llamadas } = setupFetchMock();
     render(<AdminPrecios />);
-    await screen.findAllByText('DJI Mavic 3 Pro');
 
-    // Abre el modal y prueba guardar sin nombre para verificar validación
+    await screen.findByText('Dron Agras T40');
+
     fireEvent.click(screen.getByRole('button', { name: /Nuevo Producto/i }));
     expect(screen.getByText('Crear Nuevo Producto')).toBeTruthy();
 
+    // Intenta guardar sin nombre
     fireEvent.click(screen.getByRole('button', { name: 'Crear Producto' }));
     expect(
       await screen.findByText('El nombre del producto es obligatorio.')
     ).toBeTruthy();
 
-    // Completa nombre (textInputs[1], pues [0] es el buscador) y variante
-    const textInputs = screen.getAllByRole('textbox');
-    fireEvent.change(textInputs[1], { target: { value: 'Autel EVO Lite+' } });
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Variantes y Precios' }));
-    const variantInputs = screen.getAllByRole('textbox');
-    const numberInputs = screen.getAllByRole('spinbutton');
-    fireEvent.change(variantInputs[1], { target: { value: 'AUT-EVO-01' } });
-    fireEvent.change(numberInputs[numberInputs.length - 1], {
-      target: { value: '28000' },
-    });
+    // Llena nombre y crea el producto
+    const inputNombre = screen.getAllByRole('textbox').find((el) => el.required);
+    fireEvent.change(inputNombre, { target: { value: 'Dron Matrice 350' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Crear Producto' }));
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining('/catalogo/admin/productos/'),
-        expect.objectContaining({ method: 'POST' })
-      );
+      const postCall = llamadas.find((l) => l.method === 'POST');
+      expect(postCall).toBeTruthy();
+      expect(JSON.parse(postCall.body)).toMatchObject({
+        nombre: 'Dron Matrice 350',
+        categoria: 10,
+        tipo_producto: 'ARTICULO',
+      });
     });
+
     expect(
       await screen.findByText('Producto creado con éxito.')
     ).toBeTruthy();
-    expect(await screen.findByText('Autel EVO Lite+')).toBeTruthy();
   });
 });

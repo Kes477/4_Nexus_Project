@@ -144,6 +144,7 @@ const Navbar = () => {
   const [eliminadasIds, setEliminadasIds] = useState([]);
   const [filtroNotif, setFiltroNotif] = useState('todas');
 
+  const eliminadasRef = useRef([]);
   const prevNotifsRef = useRef([]);
 
   const { theme, toggleTheme } = useTheme();
@@ -241,6 +242,10 @@ const Navbar = () => {
   const paletasDisponibles = isLight ? PALETAS_POR_MODO.light : PALETAS_POR_MODO.dark;
 
   useEffect(() => {
+    eliminadasRef.current = eliminadasIds;
+  }, [eliminadasIds]);
+
+  useEffect(() => {
     if (usuario?.id && paletaActiva !== 'default') {
       document.documentElement.setAttribute('data-palette', paletaActiva);
     } else {
@@ -328,6 +333,7 @@ const Navbar = () => {
 
       const parsedLeidas = storedLeidas ? JSON.parse(storedLeidas) : [];
       const parsedEliminadas = storedEliminadas ? JSON.parse(storedEliminadas) : [];
+      eliminadasRef.current = parsedEliminadas;
 
       setTimeout(() => {
         if (isMounted) {
@@ -338,6 +344,7 @@ const Navbar = () => {
         }
       }, 0);
     } else {
+      eliminadasRef.current = [];
       setTimeout(() => {
         if (isMounted) {
           setLeidasIds([]);
@@ -357,7 +364,18 @@ const Navbar = () => {
       return () => clearTimeout(timer);
     }
 
-    prevNotifsRef.current = [];
+    let isMounted = true;
+
+    const obtenerEliminadasActuales = () => {
+      let guardadas = [];
+      try {
+        const raw = localStorage.getItem(`nexus_notif_eliminadas_${usuario.id}`);
+        if (raw) guardadas = JSON.parse(raw);
+      } catch {
+        guardadas = [];
+      }
+      return new Set([...eliminadasRef.current, ...guardadas]);
+    };
 
     const fetchNotificaciones = async (isInitial = false) => {
       try {
@@ -528,7 +546,11 @@ const Navbar = () => {
           }
         }
 
-        const visibles = notifs.filter(n => !eliminadasIds.includes(n.id));
+        if (!isMounted) return;
+
+        const eliminadasSet = obtenerEliminadasActuales();
+        const visibles = notifs.filter(n => !eliminadasSet.has(n.id));
+        const visibleIds = visibles.map(n => n.id);
 
         if (!isInitial) {
           const prevIds = prevNotifsRef.current;
@@ -541,7 +563,7 @@ const Navbar = () => {
           }
         }
 
-        prevNotifsRef.current = visibles.map(n => n.id);
+        prevNotifsRef.current = visibleIds;
         setNotificaciones(visibles);
       } catch (error) {
         console.error('Error al cargar notificaciones', error);
@@ -556,8 +578,11 @@ const Navbar = () => {
       }
     }, 10000);
 
-    return () => clearInterval(intervalId);
-  }, [userRole, usuario?.id, basePath, eliminadasIds, isDashboard, mostrarGestion, esAdministrador]);
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+    };
+  }, [userRole, usuario?.id, basePath, isDashboard, mostrarGestion, esAdministrador]);
 
   const actualizarLeidas = (nuevasLeidas) => {
     setLeidasIds(nuevasLeidas);
@@ -567,6 +592,7 @@ const Navbar = () => {
   };
 
   const actualizarEliminadas = (nuevasEliminadas) => {
+    eliminadasRef.current = nuevasEliminadas;
     setEliminadasIds(nuevasEliminadas);
     if (usuario?.id) {
       localStorage.setItem(`nexus_notif_eliminadas_${usuario.id}`, JSON.stringify(nuevasEliminadas));
@@ -589,9 +615,10 @@ const Navbar = () => {
 
   const eliminarNotificacion = (id, e) => {
     e.stopPropagation();
+    prevNotifsRef.current = prevNotifsRef.current.filter(prevId => prevId !== id);
     setNotificaciones(prev => prev.filter(notif => notif.id !== id));
 
-    const nuevasEliminadas = [...new Set([...eliminadasIds, id])];
+    const nuevasEliminadas = [...new Set([...eliminadasRef.current, ...eliminadasIds, id])];
     actualizarEliminadas(nuevasEliminadas);
 
     if (!leidasIds.includes(id)) {
@@ -603,10 +630,12 @@ const Navbar = () => {
   const limpiarTodasNotificaciones = (e) => {
     if (e) e.stopPropagation();
     const idsAEliminar = notificaciones.map(n => n.id);
-    const nuevasEliminadas = [...new Set([...eliminadasIds, ...idsAEliminar])];
-    actualizarEliminadas(nuevasEliminadas);
-
+    const setEliminadas = new Set(idsAEliminar);
+    prevNotifsRef.current = prevNotifsRef.current.filter(prevId => !setEliminadas.has(prevId));
     setNotificaciones([]);
+
+    const nuevasEliminadas = [...new Set([...eliminadasRef.current, ...eliminadasIds, ...idsAEliminar])];
+    actualizarEliminadas(nuevasEliminadas);
 
     const allIds = [...new Set([...leidasIds, ...idsAEliminar])];
     actualizarLeidas(allIds);

@@ -1,6 +1,19 @@
-import { describe, test, expect, vi, beforeEach, afterAll } from 'vitest';
+import { describe, test, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AdminHistorial from './AdminHistorial';
+import { useSesion } from '../../hooks/useSesion';
+
+// Simula el hook de sesión para evitar que useSesion() devuelva null en CI
+vi.mock('../../hooks/useSesion', () => ({
+  useSesion: vi.fn(),
+}));
+
+// Simula permisos de auditoría para el componente
+vi.mock('../../config/permisos', () => ({
+  PERMISOS: {
+    EXPORTAR_HISTORIAL: 'EXPORTAR_HISTORIAL',
+  },
+}));
 
 // Simula componentes UI compartidos para aislar la lógica de auditoría y filtros
 vi.mock('../../components/ui', () => ({
@@ -108,8 +121,11 @@ describe('AdminHistorial', () => {
   });
 
   beforeEach(() => {
-    // Limpia mocks, token y prepara mocks de descarga antes de cada prueba
+    // Limpia mocks, token y prepara mocks de sesión y descarga antes de cada prueba
     vi.restoreAllMocks();
+    useSesion.mockReturnValue({
+      tienePermiso: vi.fn(() => true),
+    });
     localStorage.clear();
     localStorage.setItem('access_token', 'token-admin');
     globalThis.URL.createObjectURL = vi.fn(() => 'blob:mock-url');

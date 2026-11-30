@@ -1,11 +1,24 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AdminReportes from './AdminReportes';
+import { useSesion } from '../../hooks/useSesion';
 import {
   obtenerReportes,
   obtenerReporte,
   descargarReporte,
 } from '../../api/reporteService';
+
+// Simula el hook de sesión para evitar que useSesion() devuelva null en CI
+vi.mock('../../hooks/useSesion', () => ({
+  useSesion: vi.fn(),
+}));
+
+// Simula permisos de reportes usados en AdminReportes
+vi.mock('../../config/permisos', () => ({
+  PERMISOS: {
+    EXPORTAR_REPORTES: 'EXPORTAR_REPORTES',
+  },
+}));
 
 // Simula el servicio de reportes para controlar catálogo, datos y descargas
 vi.mock('../../api/reporteService', () => ({
@@ -106,6 +119,9 @@ const datosInventarioMock = {
 describe('AdminReportes', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    useSesion.mockReturnValue({
+      tienePermiso: vi.fn(() => true),
+    });
     obtenerReportes.mockReset();
     obtenerReporte.mockReset();
     descargarReporte.mockReset();
