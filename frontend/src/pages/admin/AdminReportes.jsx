@@ -1,3 +1,5 @@
+import { PERMISOS } from '../../config/permisos';
+import { useSesion } from '../../hooks/useSesion';
 import { useEffect, useState } from 'react';
 import { BarChart3, CalendarDays, FileSpreadsheet, FileText } from 'lucide-react';
 
@@ -26,7 +28,7 @@ const RANGOS = {
     'Este año': () => { const h = hoy(); return [new Date(h.getFullYear(), 0, 1), h]; },
 };
 
-// Muestra cada valor según su tipo 
+// Muestra cada valor según su tipo
 const mostrar = (valor, dinero) => {
     if (valor === null || valor === undefined || valor === '') return '—';
     if (dinero) return formatoLempiras(valor);
@@ -52,6 +54,9 @@ const celdaStyle = { padding: '10px 12px', borderBottom: '1px solid var(--light-
 
 
 export default function AdminReportes() {
+    const { tienePermiso } = useSesion();
+    const puedeExportar = tienePermiso(PERMISOS.EXPORTAR_REPORTES);
+
     const [reportes, setReportes] = useState([]);
     const [errorLista, setErrorLista] = useState(null);
     const [indice, setIndice] = useState(0);
@@ -101,6 +106,7 @@ export default function AdminReportes() {
     };
 
     const descargar = async (formato) => {
+        if (!puedeExportar) return;
         setErrorDescarga(null);
         setDescargando(formato);
         try {
@@ -154,10 +160,10 @@ export default function AdminReportes() {
                 )}
 
                 <div style={{ display: 'flex', gap: '8px' }}>
-                    <Button variant="primary" size="sm" disabled={!datos || descargando !== null} onClick={() => descargar('pdf')}>
+                    <Button variant="primary" size="sm" disabled={!puedeExportar || !datos || descargando !== null} onClick={() => descargar('pdf')}>
                         <FileText size={14} /> {descargando === 'pdf' ? 'Generando...' : 'PDF'}
                     </Button>
-                    <Button variant="outline-dark" size="sm" disabled={!datos || descargando !== null} onClick={() => descargar('csv')}>
+                    <Button variant="outline-dark" size="sm" disabled={!puedeExportar || !datos || descargando !== null} onClick={() => descargar('csv')}>
                         <FileSpreadsheet size={14} /> {descargando === 'csv' ? 'Generando...' : 'Excel (CSV)'}
                     </Button>
                 </div>

@@ -195,7 +195,7 @@ function App() {
           <Route
             path="precios"
             element={
-              <RutaProtegida rol="admin">
+              <RutaProtegida permiso={PERMISOS.CONSULTAR_PRODUCTOS}>
                 <AdminPrecios />
               </RutaProtegida>
             }
@@ -203,7 +203,7 @@ function App() {
           <Route
             path="historial"
             element={
-              <RutaProtegida rol="admin">
+              <RutaProtegida permiso={PERMISOS.CONSULTAR_HISTORIAL}>
                 <AdminHistorial />
               </RutaProtegida>
             }
@@ -260,7 +260,7 @@ function App() {
           <Route
             path="reportes"
             element={
-              <RutaProtegida rol="admin">
+              <RutaProtegida permiso={PERMISOS.CONSULTAR_REPORTES}>
                 <AdminReportes />
               </RutaProtegida>
             }

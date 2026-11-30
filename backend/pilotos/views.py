@@ -1,10 +1,10 @@
+from django.db import transaction
 from datetime import timedelta
 
 from rest_framework import viewsets, mixins, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError
-from django.db import transaction
+from rest_framework.exceptions import ValidationError, PermissionDenied
 from django.db.models import Q, Case, When, Value, IntegerField
 from django.http import HttpResponse
 from django.utils import timezone
@@ -101,21 +101,26 @@ class MisionViewSet(
 
         if vista == 'cliente':
             queryset = Mision.objects.filter(
-                _filtro_identidad_cliente(usuario),
+                cliente_email__iexact=usuario.email,
                 tipo_mision=Mision.TipoMision.TERCEROS,
             )
-        elif usuario.is_staff:
+        elif usuario.has_perm("pilotos.view_mision"):
             queryset = Mision.objects.all()
-        elif hasattr(usuario, 'perfil_piloto'):
-            queryset = Mision.objects.filter(
-                Q(piloto=usuario.perfil_piloto) |
-                Q(piloto__isnull=True, tipo_mision=Mision.TipoMision.TERCEROS, estado=Mision.Estado.PENDIENTE)
-            )
         else:
-            queryset = Mision.objects.filter(
-                _filtro_identidad_cliente(usuario),
+            alcance = Q(
+                cliente_email__iexact=usuario.email,
                 tipo_mision=Mision.TipoMision.TERCEROS,
             )
+
+            if hasattr(usuario, 'perfil_piloto'):
+                alcance |= Q(piloto=usuario.perfil_piloto)
+                alcance |= Q(
+                    piloto__isnull=True,
+                    tipo_mision=Mision.TipoMision.TERCEROS,
+                    estado=Mision.Estado.PENDIENTE,
+                )
+
+            queryset = Mision.objects.filter(alcance)
 
         tipo_mision = self.request.query_params.get('tipo_mision', None)
         if tipo_mision:
@@ -150,6 +155,27 @@ class MisionViewSet(
         campos_orden = ORDENAMIENTOS_PERMITIDOS.get(orden, ('prioridad_estado', '-fecha_programada'))
 
         return queryset.select_related('piloto__usuario', 'producto').order_by(*campos_orden)
+
+    def perform_update(self, serializer):
+        usuario = self.request.user
+        mision = serializer.instance
+
+        autorizado = (
+            hasattr(usuario, 'perfil_piloto')
+            and mision.piloto_id == usuario.perfil_piloto.pk
+        )
+
+        autorizado = autorizado or usuario.has_perms((
+            "pilotos.view_mision",
+            "pilotos.change_mision",
+        ))
+
+        if not autorizado:
+            raise PermissionDenied(
+                'Solo el piloto asignado puede editar esta mision.'
+            )
+
+        serializer.save()
 
     def perform_create(self, serializer):
         usuario = self.request.user
@@ -191,8 +217,14 @@ class MisionViewSet(
     @action(detail=True, methods=['patch'])
     @transaction.atomic
     def cambiar_estado(self, request, pk=None):
-        mision_base = self.get_object()
-        mision = Mision.objects.select_for_update().get(pk=mision_base.pk)
+        mision = self.get_object()
+        mision = Mision.objects.select_for_update().get(pk=mision.pk)
+
+        if not self.get_queryset().filter(pk=mision.pk).exists():
+            return Response(
+                {'detail': 'La mision ya no esta disponible.'},
+                status=status.HTTP_409_CONFLICT
+            )
 
         serializer = CambiarEstadoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -238,6 +270,7 @@ class MisionViewSet(
                 status=status.HTTP_200_OK,
             )
         except ValueError as e:
+            transaction.set_rollback(True)
             return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=False, methods=['get'], url_path='historial')
@@ -361,7 +394,7 @@ class MisionViewSet(
             )
 
         piloto = usuario.perfil_piloto
-        misiones = self.get_queryset()
+        misiones = self.get_queryset().filter(piloto=piloto)
 
         busqueda = (request.query_params.get('busqueda') or '').strip()
         filtro = (request.query_params.get('filtro') or 'todos').strip()
@@ -495,8 +528,21 @@ class MisionViewSet(
         return response
 
 
+from rest_framework.permissions import BasePermission
+
+
+class PuedeConsultarPilotos(BasePermission):
+    def has_permission(self, request, view):
+        usuario = request.user
+        return bool(
+            usuario.is_authenticated
+            and usuario.is_active
+            and usuario.has_perm("usuarios.view_piloto")
+        )
+
+
 class TotalPilotosView(APIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [PuedeConsultarPilotos]
 
     def get(self, request):
         total = Piloto.objects.count()

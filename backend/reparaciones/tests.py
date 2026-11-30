@@ -1182,10 +1182,16 @@ class OrdenServicioAPITests(APITestCase):
 
         permiso = Permission.objects.get(
             content_type__app_label='reparaciones',
-            codename='change_ordenservicio'
+            codename='asignar_tecnico'
         )
 
-        usuario_empleado.user_permissions.add(permiso)
+        usuario_empleado.user_permissions.add(
+            permiso,
+            Permission.objects.get(
+                content_type__app_label='reparaciones',
+                codename='view_ordenservicio'
+            )
+        )
 
         self.client.force_authenticate(
             user=usuario_empleado
@@ -1278,10 +1284,16 @@ class OrdenServicioAPITests(APITestCase):
 
         permiso = Permission.objects.get(
             content_type__app_label='reparaciones',
-            codename='change_ordenservicio'
+            codename='asignar_tecnico'
         )
 
-        usuario_empleado.user_permissions.add(permiso)
+        usuario_empleado.user_permissions.add(
+            permiso,
+            Permission.objects.get(
+                content_type__app_label='reparaciones',
+                codename='view_ordenservicio'
+            )
+        )
 
         self.client.force_authenticate(
             user=usuario_empleado
@@ -1357,10 +1369,16 @@ class OrdenServicioAPITests(APITestCase):
 
         permiso = Permission.objects.get(
             content_type__app_label='reparaciones',
-            codename='change_ordenservicio'
+            codename='asignar_tecnico'
         )
 
-        usuario_empleado.user_permissions.add(permiso)
+        usuario_empleado.user_permissions.add(
+            permiso,
+            Permission.objects.get(
+                content_type__app_label='reparaciones',
+                codename='view_ordenservicio'
+            )
+        )
 
         self.client.force_authenticate(
             user=usuario_empleado
@@ -1444,10 +1462,16 @@ class OrdenServicioAPITests(APITestCase):
 
         permiso = Permission.objects.get(
             content_type__app_label='reparaciones',
-            codename='change_ordenservicio'
+            codename='asignar_tecnico'
         )
 
-        usuario_empleado.user_permissions.add(permiso)
+        usuario_empleado.user_permissions.add(
+            permiso,
+            Permission.objects.get(
+                content_type__app_label='reparaciones',
+                codename='view_ordenservicio'
+            )
+        )
 
         self.client.force_authenticate(
             user=usuario_empleado
@@ -1782,11 +1806,17 @@ class CambiarEstadoAPITests(APITestCase):
 
         # Conceder permiso para modificar órdenes
         permiso = Permission.objects.get(
-            codename='change_ordenservicio',
+            codename='gestionar_estado_orden',
             content_type__app_label='reparaciones'
         )
 
-        usuario_admin.user_permissions.add(permiso)
+        usuario_admin.user_permissions.add(
+            permiso,
+            Permission.objects.get(
+                content_type__app_label='reparaciones',
+                codename='view_ordenservicio'
+            )
+        )
 
         self.client.force_authenticate(
             user=usuario_admin
@@ -1856,11 +1886,17 @@ class CambiarEstadoAPITests(APITestCase):
         )
 
         permiso = Permission.objects.get(
-            codename='change_ordenservicio',
+            codename='gestionar_estado_orden',
             content_type__app_label='reparaciones'
         )
 
-        usuario_admin.user_permissions.add(permiso)
+        usuario_admin.user_permissions.add(
+            permiso,
+            Permission.objects.get(
+                content_type__app_label='reparaciones',
+                codename='view_ordenservicio'
+            )
+        )
 
         self.client.force_authenticate(
             user=usuario_admin
@@ -2033,11 +2069,17 @@ class CambiarEstadoAPITests(APITestCase):
         )
 
         permiso = Permission.objects.get(
-            codename='change_ordenservicio',
+            codename='gestionar_estado_orden',
             content_type__app_label='reparaciones'
         )
 
-        usuario_admin.user_permissions.add(permiso)
+        usuario_admin.user_permissions.add(
+            permiso,
+            Permission.objects.get(
+                content_type__app_label='reparaciones',
+                codename='view_ordenservicio'
+            )
+        )
 
         self.client.force_authenticate(
             user=usuario_admin
@@ -2248,11 +2290,17 @@ class CambiarEstadoAPITests(APITestCase):
         )
 
         permiso = Permission.objects.get(
-            codename='change_ordenservicio',
+            codename='gestionar_estado_orden',
             content_type__app_label='reparaciones'
         )
 
-        usuario_admin.user_permissions.add(permiso)
+        usuario_admin.user_permissions.add(
+            permiso,
+            Permission.objects.get(
+                content_type__app_label='reparaciones',
+                codename='view_ordenservicio'
+            )
+        )
 
         self.client.force_authenticate(
             user=usuario_admin
