@@ -84,13 +84,11 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-     #- name: Verificar código
-      # run: npm run lint
+     - name: Verificar código
+       run: npm run lint
 
       - name: Ejecutar pruebas
         run: npm run test
 
-     #- name: Verificar compilación
-      # run: npm run build
-    
-      ## Descomentar al superar los errores en las pruebas
+     - name: Verificar compilación
+       run: npm run build
