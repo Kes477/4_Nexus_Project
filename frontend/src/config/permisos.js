@@ -1,4 +1,33 @@
 export const PERMISOS = Object.freeze({
+    ENTREGAR_ALQUILERES: "alquileres.entregar_alquiler",
+    RECIBIR_ALQUILERES: "alquileres.recibir_alquiler",
+
+    CONSULTAR_PEDIDOS: "ventas.view_pedido",
+    CONSULTAR_ALQUILERES: "alquileres.view_alquiler",
+
+    CONSULTAR_PILOTOS: "usuarios.view_piloto",
+    CONSULTAR_SOLICITUDES_PILOTO: "usuarios.view_solicitudpiloto",
+    APROBAR_SOLICITUDES_PILOTO: "usuarios.aprobar_solicitud_piloto",
+
+    CONSULTAR_MISIONES: "pilotos.view_mision",
+    EDITAR_MISIONES: "pilotos.change_mision",
+    GESTIONAR_ESTADOS_MISION: "pilotos.gestionar_estado_mision",
+
+    CONSULTAR_REPORTES: "reportes.consultar_reportes",
+    EXPORTAR_REPORTES: "reportes.exportar_reportes",
+    CONSULTAR_HISTORIAL: "usuarios.consultar_historial",
+    EXPORTAR_HISTORIAL: "usuarios.exportar_historial",
+
+
+    CONSULTAR_CATEGORIAS: "catalogo.view_categoria",
+    CREAR_CATEGORIAS: "catalogo.add_categoria",
+    EDITAR_CATEGORIAS: "catalogo.change_categoria",
+    ELIMINAR_CATEGORIAS: "catalogo.delete_categoria",
+    CONSULTAR_PRODUCTOS: "catalogo.view_producto",
+    CREAR_PRODUCTOS: "catalogo.add_producto",
+    EDITAR_PRODUCTOS: "catalogo.change_producto",
+    ELIMINAR_PRODUCTOS: "catalogo.delete_producto",
+    EDITAR_PRECIOS: "catalogo.change_precio_variante",
     CONSULTAR_ALMACENES: "inventario.view_almacen",
     REGISTRAR_ALMACENES: "inventario.add_almacen",
     EDITAR_ALMACENES: "inventario.change_almacen",
@@ -28,10 +57,16 @@ export const PERMISOS = Object.freeze({
     CONSULTAR_REPARACIONES: "reparaciones.view_ordenservicio",
     CREAR_REPARACIONES: "reparaciones.add_ordenservicio",
     EDITAR_REPARACIONES: "reparaciones.change_ordenservicio",
+    ASIGNAR_TECNICOS: "reparaciones.asignar_tecnico",
+    GESTIONAR_ESTADOS_REPARACION: "reparaciones.gestionar_estado_orden",
+    COTIZAR_REPARACIONES: "reparaciones.cotizar_orden",
 
 });
 
 export const PERMISOS_PANEL_GESTION = Object.freeze([
+    PERMISOS.CONSULTAR_REPORTES,
+    PERMISOS.CONSULTAR_HISTORIAL,
+    PERMISOS.CONSULTAR_PRODUCTOS,
     PERMISOS.CONSULTAR_ALMACENES,
     PERMISOS.CONSULTAR_EXISTENCIAS,
     PERMISOS.CONSULTAR_MOVIMIENTOS,
@@ -43,6 +78,9 @@ export const PERMISOS_PANEL_GESTION = Object.freeze([
 ]);
 
 export const PERMISOS_MENU_ADMIN = Object.freeze({
+    reportes: PERMISOS.CONSULTAR_REPORTES,
+    historial: PERMISOS.CONSULTAR_HISTORIAL,
+    precios: PERMISOS.CONSULTAR_PRODUCTOS,
 
     usuarios: PERMISOS.CONSULTAR_USUARIOS,
 
@@ -56,6 +94,35 @@ export const PERMISOS_MENU_ADMIN = Object.freeze({
 // Etiquetas visibles de los permisos
 
 export const ETIQUETAS_PERMISOS = Object.freeze({
+    [PERMISOS.ENTREGAR_ALQUILERES]: "Entregar alquileres",
+    [PERMISOS.RECIBIR_ALQUILERES]: "Recibir alquileres",
+
+    [PERMISOS.CONSULTAR_PEDIDOS]: "Consultar pedidos",
+    [PERMISOS.CONSULTAR_ALQUILERES]: "Consultar alquileres",
+
+    [PERMISOS.CONSULTAR_PILOTOS]: "Consultar pilotos",
+    [PERMISOS.CONSULTAR_SOLICITUDES_PILOTO]: "Consultar solicitudes de pilotos",
+    [PERMISOS.APROBAR_SOLICITUDES_PILOTO]: "Aprobar solicitudes de pilotos",
+
+    [PERMISOS.CONSULTAR_MISIONES]: "Consultar misiones",
+    [PERMISOS.EDITAR_MISIONES]: "Editar misiones",
+    [PERMISOS.GESTIONAR_ESTADOS_MISION]: "Gestionar estados de misiones",
+
+    [PERMISOS.CONSULTAR_REPORTES]: "Consultar reportes",
+    [PERMISOS.EXPORTAR_REPORTES]: "Exportar reportes",
+    [PERMISOS.CONSULTAR_HISTORIAL]: "Consultar historial",
+    [PERMISOS.EXPORTAR_HISTORIAL]: "Exportar historial",
+
+
+    [PERMISOS.CONSULTAR_CATEGORIAS]: "Consultar categorías",
+    [PERMISOS.CREAR_CATEGORIAS]: "Crear categorías",
+    [PERMISOS.EDITAR_CATEGORIAS]: "Editar categorías",
+    [PERMISOS.ELIMINAR_CATEGORIAS]: "Eliminar categorías",
+    [PERMISOS.CONSULTAR_PRODUCTOS]: "Consultar productos",
+    [PERMISOS.CREAR_PRODUCTOS]: "Crear productos",
+    [PERMISOS.EDITAR_PRODUCTOS]: "Editar productos",
+    [PERMISOS.ELIMINAR_PRODUCTOS]: "Eliminar productos",
+    [PERMISOS.EDITAR_PRECIOS]: "Editar precios",
     "inventario.view_almacen": "Consultar almacenes",
     "inventario.add_almacen": "Registrar almacenes",
     "inventario.change_almacen": "Editar almacenes",
@@ -108,7 +175,16 @@ export const ETIQUETAS_PERMISOS = Object.freeze({
         "Crear reparaciones",
 
     [PERMISOS.EDITAR_REPARACIONES]:
-        "Editar reparaciones"
+        "Editar reparaciones",
+
+    [PERMISOS.ASIGNAR_TECNICOS]:
+        "Asignar técnicos",
+
+    [PERMISOS.GESTIONAR_ESTADOS_REPARACION]:
+        "Gestionar estados administrativos de reparación",
+
+    [PERMISOS.COTIZAR_REPARACIONES]:
+        "Cotizar reparaciones administrativamente"
 
 });
 

@@ -1,3 +1,4 @@
+from .permisos import PermisoCatalogo
 import os
 import uuid
 from django.core.files.storage import default_storage
@@ -7,11 +8,13 @@ from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 from inventario.models import Inventario
-from .models import Categoria, Producto, Resenia
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from .models import Categoria, Producto, Resenia, Variante
 from .serializers import (
     CategoriaSerializer, ProductoDetalleSerializer,
     ProductoListaSerializer, ReseniaSerializer,
-    ProductoAdminSerializer
+    ProductoAdminSerializer, PrecioVarianteSerializer
 )
 
 LANDING_DEFAULT_LIMIT = 10
@@ -32,7 +35,7 @@ class CategoriaViewSet(viewsets.ReadOnlyModelViewSet):
 class CategoriaAdminViewSet(viewsets.ModelViewSet):
     queryset = Categoria.objects.all()
     serializer_class = CategoriaSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [PermisoCatalogo]
 
 class ProductoViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.AllowAny]
@@ -84,9 +87,40 @@ class ProductoAdminViewSet(viewsets.ModelViewSet):
         .prefetch_related('imagenes', 'variantes__atributos', 'especificaciones')
     )
     serializer_class = ProductoAdminSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [PermisoCatalogo]
     filterset_fields = ['categoria', 'tipo_producto', 'activo']
     search_fields = ['nombre', 'descripcion', 'articulo__marca', 'articulo__modelo', 'variantes__sku']
+
+    @action(
+        detail=True,
+        methods=['patch'],
+        url_path=r'variantes/(?P<variante_id>[0-9]+)/precio',
+        url_name='precio-variante'
+    )
+    @transaction.atomic
+    def actualizar_precio(self, request, pk=None, variante_id=None):
+        producto = get_object_or_404(
+            Producto.objects.select_for_update(),
+            pk=pk
+        )
+
+        variante = get_object_or_404(
+            Variante.objects.select_for_update(),
+            pk=variante_id,
+            producto=producto
+        )
+
+        serializer = PrecioVarianteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        variante.precio = serializer.validated_data['precio']
+        variante.save(update_fields=['precio'])
+
+        return Response({
+            'id': variante.pk,
+            'producto': producto.pk,
+            'precio': str(variante.precio)
+        })
 
     @action(detail=False, methods=['post'], parser_classes=[MultiPartParser, FormParser])
     def subir_imagen(self, request):

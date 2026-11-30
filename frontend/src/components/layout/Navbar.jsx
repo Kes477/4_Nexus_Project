@@ -90,6 +90,7 @@ const menusPorRol = {
       { ruta: 'usuarios', nombre: 'Usuarios', icono: Users },
       { ruta: 'roles', nombre: 'Roles y permisos', icono: Shield },
       { ruta: 'operaciones', nombre: 'Productos', icono: Package },
+      { ruta: 'inventario', nombre: 'Inventario', icono: Package },
       { ruta: 'reparaciones', nombre: 'Reparaciones', icono: Wrench },
       { ruta: 'precios', nombre: 'Precios', icono: Tag },
       { ruta: 'historial', nombre: 'Historial', icono: History },

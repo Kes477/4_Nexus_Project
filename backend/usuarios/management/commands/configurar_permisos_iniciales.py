@@ -1,4 +1,4 @@
-﻿from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth.models import Group, Permission
 from django.db import transaction
 
@@ -6,6 +6,25 @@ from django.db import transaction
 PERMISOS_INICIALES = {
 
     "Administrador": [
+        "alquileres.entregar_alquiler",
+        "alquileres.recibir_alquiler",
+
+        "ventas.view_pedido",
+        "alquileres.view_alquiler",
+
+        "usuarios.view_piloto",
+        "usuarios.view_solicitudpiloto",
+        "usuarios.aprobar_solicitud_piloto",
+
+        "pilotos.view_mision",
+        "pilotos.change_mision",
+        "pilotos.gestionar_estado_mision",
+
+        "reportes.consultar_reportes",
+        "reportes.exportar_reportes",
+        "usuarios.consultar_historial",
+        "usuarios.exportar_historial",
+
 
         "usuarios.view_usuario",
         "usuarios.add_usuario",
@@ -20,10 +39,40 @@ PERMISOS_INICIALES = {
         "auth.delete_group",
         "auth.view_permission",
 
+        "catalogo.add_categoria",
+        "catalogo.add_producto",
+        "catalogo.change_categoria",
+        "catalogo.change_precio_variante",
+        "catalogo.change_producto",
+        "catalogo.delete_categoria",
+        "catalogo.delete_producto",
+        "catalogo.view_categoria",
+        "catalogo.view_producto",
+        "inventario.add_almacen",
+        "inventario.add_inventario",
+        "inventario.ajustar_inventario",
+        "inventario.change_almacen",
+        "inventario.change_estadodron",
+        "inventario.registrar_entrada",
+        "inventario.view_almacen",
+        "inventario.view_estadodron",
+        "inventario.view_inventario",
+        "inventario.view_movimientoinventario",
+
         "reparaciones.view_ordenservicio",
         "reparaciones.add_ordenservicio",
         "reparaciones.change_ordenservicio",
+        "reparaciones.asignar_tecnico",
+        "reparaciones.gestionar_estado_orden",
+        "reparaciones.cotizar_orden",
 
+    ],
+
+    "Gerencia": [
+        "reportes.consultar_reportes",
+        "reportes.exportar_reportes",
+        "usuarios.consultar_historial",
+        "usuarios.exportar_historial",
     ],
 
     "Cliente": [],

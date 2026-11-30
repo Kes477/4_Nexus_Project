@@ -75,6 +75,11 @@ export default function AdminUsuarios() {
     const puedeEditar = tienePermiso(PERMISOS.EDITAR_USUARIOS);
     const puedeRegistrar = tienePermiso(PERMISOS.REGISTRAR_USUARIOS);
     const puedeConsultar = tienePermiso(PERMISOS.CONSULTAR_USUARIOS);
+    const puedeConsultarSolicitudes = tienePermiso(
+        PERMISOS.CONSULTAR_SOLICITUDES_PILOTO
+    );
+    const puedeAprobarSolicitudes = puedeConsultarSolicitudes &&
+        tienePermiso(PERMISOS.APROBAR_SOLICITUDES_PILOTO);
 
     function actualizarVista(nuevoMensaje) {
         setMensaje(nuevoMensaje);
@@ -99,9 +104,25 @@ export default function AdminUsuarios() {
 
                 setUsuarios(Array.isArray(datos) ? datos : (datos.results || []));
 
-                const resSolicitudes = await fetch(`${API_URL}/gestion/solicitudes-piloto/`, { headers, signal: controller.signal });
-                if (resSolicitudes.ok) {
-                    setSolicitudesPiloto(await resSolicitudes.json());
+                if (puedeConsultarSolicitudes) {
+                    const resSolicitudes = await fetch(
+                        `${API_URL}/gestion/solicitudes-piloto/`,
+                        { headers, signal: controller.signal }
+                    );
+
+                    if (resSolicitudes.ok) {
+                        const datosSolicitudes = await resSolicitudes.json();
+
+                        if (!controller.signal.aborted) {
+                            setSolicitudesPiloto(
+                                Array.isArray(datosSolicitudes)
+                                    ? datosSolicitudes
+                                    : (datosSolicitudes.results || [])
+                            );
+                        }
+                    }
+                } else {
+                    setSolicitudesPiloto([]);
                 }
             } catch (err) {
                 if (!controller.signal.aborted) setError(err.message || 'Error al cargar datos.');
@@ -111,7 +132,13 @@ export default function AdminUsuarios() {
         }
         cargarDatos();
         return () => controller.abort();
-    }, [recarga, puedeConsultar]);
+    }, [recarga, puedeConsultar, puedeConsultarSolicitudes]);
+
+    useEffect(() => {
+        if (!puedeConsultarSolicitudes) {
+            setActiveTab(tab => tab === 5 ? 0 : tab);
+        }
+    }, [puedeConsultarSolicitudes]);
 
     const esCliente = (usuario) => {
         const roles = usuario.roles || [];
@@ -122,7 +149,7 @@ export default function AdminUsuarios() {
     const esInterno = (usuario) => !esCliente(usuario);
 
     const rolesDisponibles = useMemo(() => [...new Set(usuarios.flatMap(u => u.roles || []))].sort(), [usuarios]);
-    const esSolicitudesTab = activeTab === 5;
+    const esSolicitudesTab = puedeConsultarSolicitudes && activeTab === 5;
 
     const filtrados = useMemo(() => {
         if (esSolicitudesTab) return [];
@@ -143,6 +170,7 @@ export default function AdminUsuarios() {
     const totalRestringidos = usuarios.filter(u => ['S', 'B'].includes(u.estado_cuenta)).length;
 
     const handleAprobarSolicitud = async (solicitudId) => {
+        if (!puedeAprobarSolicitudes) return;
         setProcesandoSolicitud(true);
         try {
             const token = localStorage.getItem('access_token');
@@ -227,7 +255,11 @@ export default function AdminUsuarios() {
                 <Indicador titulo="Suspendidas o bloqueadas" cantidad={cargando || error ? '—' : totalRestringidos} Icono={ShieldAlert} />
             </div>
 
-            <Tabs tabs={tabsConfig} activeTab={activeTab} onChange={setActiveTab} />
+            <Tabs
+                tabs={puedeConsultarSolicitudes ? tabsConfig : tabsConfig.slice(0, 5)}
+                activeTab={esSolicitudesTab ? 5 : Math.min(activeTab, 4)}
+                onChange={setActiveTab}
+            />
 
             {/* Filtros */}
             {!esSolicitudesTab && (
@@ -289,7 +321,7 @@ export default function AdminUsuarios() {
                                     <td style={estiloCelda}>{sol.numero_licencia_aeronautica}</td>
                                     <td style={estiloCelda}>{sol.tipo_certificacion || 'N/A'}</td>
                                     <td style={estiloCelda}>
-                                        <Button variant="primary" size="sm" onClick={() => handleAprobarSolicitud(sol.id)} disabled={procesandoSolicitud}>
+                                        <Button variant="primary" size="sm" onClick={() => handleAprobarSolicitud(sol.id)} disabled={!puedeAprobarSolicitudes || procesandoSolicitud}>
                                             <Check size={14} /> {procesandoSolicitud ? 'Aprobando...' : 'Aprobar Piloto'}
                                         </Button>
                                     </td>

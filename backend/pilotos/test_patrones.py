@@ -45,7 +45,8 @@ class PatronesAutorizacionTests(TestCase):
     def test_administrador_con_permiso(self):
         # Comprueba que un administrador puede modificar cualquier misión.
         usuario = Mock()
-        usuario.is_staff = True
+        usuario.is_staff = False
+        usuario.has_perms.return_value = True
 
         politica = PoliticaPermisoAdministrativo()
         resultado = politica.autorizar(usuario, None)
@@ -56,6 +57,7 @@ class PatronesAutorizacionTests(TestCase):
         # Comprueba que un usuario normal es rechazado por la política administrativa.
         usuario = Mock()
         usuario.is_staff = False
+        usuario.has_perms.return_value = False
 
         politica = PoliticaPermisoAdministrativo()
 
@@ -66,9 +68,11 @@ class PatronesAutorizacionTests(TestCase):
         # Comprueba que el selector devuelve la estrategia correcta según el usuario.
         usuario_piloto = Mock()
         usuario_piloto.is_staff = False
+        usuario_piloto.has_perms.return_value = False
 
         usuario_admin = Mock()
-        usuario_admin.is_staff = True
+        usuario_admin.is_staff = False
+        usuario_admin.has_perms.return_value = True
 
         self.assertIsInstance(
             SelectorPoliticas.obtener(usuario_piloto, "EN_CURSO"),

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Plus, Edit3, Trash2, Search, Package, CreditCard, Wrench, Star, Globe, Layers, ListChecks, X, CheckCircle, AlertCircle, Copy, Check, Loader2 } from 'lucide-react';
 import { Button, Tabs, Input, Toggle } from '../../components/ui';
+import { useSesion } from '../../hooks/useSesion';
+import { PERMISOS } from '../../config/permisos';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
@@ -41,6 +43,13 @@ const formatPrice = (precio) =>
     : 'Sin precio';
 
 export default function AdminPrecios() {
+  const { tienePermiso } = useSesion();
+
+  const consultar = tienePermiso(PERMISOS.CONSULTAR_PRODUCTOS);
+  const crear = consultar && tienePermiso(PERMISOS.CREAR_PRODUCTOS);
+  const editar = consultar && tienePermiso(PERMISOS.EDITAR_PRODUCTOS);
+  const eliminar = consultar && tienePermiso(PERMISOS.ELIMINAR_PRODUCTOS);
+  const editarPrecios = consultar && tienePermiso(PERMISOS.EDITAR_PRECIOS);
   const [tab, setTab] = useState(0);
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
@@ -83,7 +92,7 @@ export default function AdminPrecios() {
     try {
       const [resProd, resCat] = await Promise.all([
         fetch(`${API_URL}/catalogo/admin/productos/`, { headers: getHeaders() }),
-        fetch(`${API_URL}/catalogo/admin/categorias/`, { headers: getHeaders() }),
+        fetch(`${API_URL}/catalogo/categorias/`, { headers: getHeaders() }),
       ]);
 
       if (resProd.ok) {
@@ -108,7 +117,7 @@ export default function AdminPrecios() {
       try {
         const [resProd, resCat] = await Promise.all([
           fetch(`${API_URL}/catalogo/admin/productos/`, { headers: getHeaders() }),
-          fetch(`${API_URL}/catalogo/admin/categorias/`, { headers: getHeaders() }),
+          fetch(`${API_URL}/catalogo/categorias/`, { headers: getHeaders() }),
         ]);
 
         if (cancelado) return;
@@ -138,6 +147,7 @@ export default function AdminPrecios() {
   }, []);
 
   const abrirModalNuevo = () => {
+    if (!crear) return;
     const tipoPorTab = tab === 0 ? 'ARTICULO' : tab === 1 ? 'SUSCRIPCION' : 'SERVICIO';
     setErrorMsg('');
     setModalTab(0);
@@ -166,6 +176,7 @@ export default function AdminPrecios() {
   };
 
   const abrirModalEditar = (prod) => {
+    if (!editar) return;
     setErrorMsg('');
     setModalTab(0);
     setFormData({
@@ -222,6 +233,7 @@ export default function AdminPrecios() {
   };
 
   const handleToggleRapido = async (prod, campo) => {
+    if (!editar) return;
     const key = `${prod.id}-${campo}`;
     if (cargandoAccion[key]) return;
 
@@ -248,6 +260,7 @@ export default function AdminPrecios() {
   };
 
   const handleEliminar = async (prod) => {
+    if (!eliminar) return;
     const key = `${prod.id}-eliminar`;
     if (cargandoAccion[key]) return;
     if (!window.confirm(`¿Eliminar el producto "${prod.nombre}"? Esta acción no se puede deshacer.`)) return;
@@ -278,6 +291,67 @@ export default function AdminPrecios() {
     setTimeout(() => setExitoMsg(''), 3500);
   };
 
+  const [editorPrecio, setEditorPrecio] = useState(null);
+  const [guardandoPrecio, setGuardandoPrecio] = useState(false);
+  const [errorPrecio, setErrorPrecio] = useState('');
+
+  const abrirEditorPrecio = (producto) => {
+    if (!editarPrecios || !producto.variantes?.length) return;
+
+    const variante = producto.variantes[0];
+
+    setErrorPrecio('');
+    setEditorPrecio({
+      producto,
+      varianteId: variante.id,
+      precio: String(variante.precio)
+    });
+  };
+
+  const guardarPrecio = async (evento) => {
+    evento.preventDefault();
+
+    if (!editarPrecios || !editorPrecio || guardandoPrecio) return;
+
+    const precio = editorPrecio.precio.trim();
+
+    if (!/^\d{1,10}(\.\d{1,2})?$/.test(precio) || Number(precio) <= 0) {
+      setErrorPrecio('Introduce un precio positivo con hasta dos decimales.');
+      return;
+    }
+
+    setGuardandoPrecio(true);
+    setErrorPrecio('');
+
+    try {
+      const { producto, varianteId } = editorPrecio;
+
+      const respuesta = await fetch(
+        `${API_URL}/catalogo/admin/productos/${producto.id}/variantes/${varianteId}/precio/`,
+        {
+          method: 'PATCH',
+          headers: getHeaders(),
+          body: JSON.stringify({ precio })
+        }
+      );
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        setErrorPrecio(formatearError(datos));
+        return;
+      }
+
+      setEditorPrecio(null);
+      await cargarDatos();
+      mostrarAlertaExito('Precio actualizado correctamente.');
+    } catch {
+      setErrorPrecio('No fue posible actualizar el precio.');
+    } finally {
+      setGuardandoPrecio(false);
+    }
+  };
+
   const formatearError = (data) => {
     if (typeof data === 'string') return data;
     if (Array.isArray(data)) return data.join(', ');
@@ -290,6 +364,7 @@ export default function AdminPrecios() {
   };
 
   const handleGuardar = async () => {
+    if (formData.id ? !editar : !crear) return;
     setErrorMsg('');
 
     if (!formData.nombre.trim()) {
@@ -403,6 +478,7 @@ export default function AdminPrecios() {
   };
 
   const agregarVariante = () => {
+    if (formData.id && !editarPrecios) return;
     setFormData({
       ...formData,
       variantes: [...formData.variantes, { sku: '', precio: '', atributos: [] }],
@@ -410,6 +486,7 @@ export default function AdminPrecios() {
   };
 
   const actualizarVariante = (index, campo, valor) => {
+    if (formData.id && campo === 'precio' && !editarPrecios) return;
     const nuevas = formData.variantes.map((v, i) =>
       i === index ? { ...v, [campo]: valor } : v
     );
@@ -417,6 +494,7 @@ export default function AdminPrecios() {
   };
 
   const eliminarVariante = (index) => {
+    if (formData.id && !editarPrecios) return;
     setFormData({
       ...formData,
       variantes: formData.variantes.filter((_, i) => i !== index),
@@ -678,7 +756,7 @@ export default function AdminPrecios() {
           </p>
         </div>
 
-        <Button type="button" variant="primary" size="sm" onClick={abrirModalNuevo}>
+        <Button type="button" variant="primary" size="sm" disabled={!crear} onClick={abrirModalNuevo}>
           <Plus size={16} style={{ marginRight: '6px' }} />
           Nuevo Producto
         </Button>
@@ -886,7 +964,7 @@ export default function AdminPrecios() {
                         <button
                           type="button"
                           className="quick-action-btn"
-                          disabled={cargandoDestacado}
+                          disabled={!editar || cargandoDestacado}
                           onClick={() => handleToggleRapido(prod, 'es_destacado')}
                           title="Destacado"
                           style={{
@@ -906,7 +984,7 @@ export default function AdminPrecios() {
                         <button
                           type="button"
                           className="quick-action-btn"
-                          disabled={cargandoLanding}
+                          disabled={!editar || cargandoLanding}
                           onClick={() => handleToggleRapido(prod, 'mostrar_en_landing')}
                           title="Mostrar en Landing"
                           style={{
@@ -926,7 +1004,7 @@ export default function AdminPrecios() {
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                           <Toggle
                             checked={prod.activo}
-                            disabled={cargandoActivo}
+                            disabled={!editar || cargandoActivo}
                             onChange={() => handleToggleRapido(prod, 'activo')}
                           />
                           {cargandoActivo && <Loader2 size={13} className="admin-spin" color="var(--color-primary)" />}
@@ -935,13 +1013,25 @@ export default function AdminPrecios() {
 
                       <td style={{ ...tableCellStyle, textAlign: 'center' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                          <Button type="button" variant="outline-dark" size="sm" onClick={() => abrirModalEditar(prod)}>
+                          <Button type="button" variant="outline-dark" size="sm" disabled={!editar} onClick={() => abrirModalEditar(prod)}>
                             <Edit3 size={14} style={{ marginRight: '4px' }} /> Editar
                           </Button>
+                          {editarPrecios && (
+                            <Button
+                              type="button"
+                              variant="outline-dark"
+                              size="sm"
+                              disabled={!prod.variantes?.length}
+                              onClick={() => abrirEditorPrecio(prod)}
+                            >
+                              Editar precio
+                            </Button>
+                          )}
+
                           <button
                             type="button"
                             className="quick-action-delete"
-                            disabled={cargandoEliminar}
+                            disabled={!eliminar || cargandoEliminar}
                             onClick={() => handleEliminar(prod)}
                             title="Eliminar producto"
                           >
@@ -1336,7 +1426,7 @@ export default function AdminPrecios() {
                       <span style={{ fontWeight: 'bold', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <Layers size={16} color="var(--color-primary)" /> Variantes y Precios (SKU)
                       </span>
-                      <Button type="button" variant="outline-dark" size="sm" onClick={agregarVariante}>
+                      <Button type="button" variant="outline-dark" size="sm" disabled={Boolean(formData.id) && !editarPrecios} onClick={agregarVariante}>
                         <Plus size={14} style={{ marginRight: '4px' }} /> Agregar Variante
                       </Button>
                     </div>
@@ -1394,12 +1484,14 @@ export default function AdminPrecios() {
                                   step="0.01"
                                   min="0.01"
                                   value={variante.precio}
+                                  readOnly={Boolean(formData.id) && !editarPrecios}
                                   onChange={(e) => actualizarVariante(vIdx, 'precio', e.target.value)}
                                   required
                                 />
                               </div>
                               <button
                                 type="button"
+                                disabled={Boolean(formData.id) && !editarPrecios}
                                 onClick={() => eliminarVariante(vIdx)}
                                 title="Eliminar variante"
                                 style={deleteBtnStyle}
@@ -1554,6 +1646,114 @@ export default function AdminPrecios() {
           </div>
         </div>
       )}
-    </div>
+
+      {editorPrecio && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 2000,
+          background: 'rgba(0,0,0,0.55)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px'
+        }}>
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="Editar precio"
+            onSubmit={guardarPrecio}
+            style={{
+              background: 'var(--white)',
+              color: 'var(--color-dark)',
+              padding: '24px',
+              borderRadius: '12px',
+              width: '100%',
+              maxWidth: '440px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px'
+            }}
+          >
+            <h3>Editar precio</h3>
+            <strong>{editorPrecio.producto.nombre}</strong>
+
+            <label>
+              Variante (SKU)
+              <select
+                style={{ width: '100%', padding: '10px' }}
+                value={editorPrecio.varianteId}
+                disabled={guardandoPrecio}
+                onChange={(e) => {
+                  const variante = editorPrecio.producto.variantes.find(
+                    v => String(v.id) === e.target.value
+                  );
+
+                  setEditorPrecio(prev => ({
+                    ...prev,
+                    varianteId: variante.id,
+                    precio: String(variante.precio)
+                  }));
+
+                  setErrorPrecio('');
+                }}
+              >
+                {editorPrecio.producto.variantes.map(v => (
+                  <option key={v.id} value={v.id}>
+                    {v.sku}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Precio (L.)
+              <Input
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                disabled={guardandoPrecio}
+                value={editorPrecio.precio}
+                onChange={e => setEditorPrecio(prev => ({
+                  ...prev,
+                  precio: e.target.value
+                }))}
+              />
+            </label>
+
+            {errorPrecio && (
+              <p role="alert" style={{ color: 'var(--color-danger)' }}>
+                {errorPrecio}
+              </p>
+            )}
+
+            <div style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '10px'
+            }}>
+              <Button
+                type="button"
+                variant="outline-dark"
+                disabled={guardandoPrecio}
+                onClick={() => setEditorPrecio(null)}
+              >
+                Cancelar
+              </Button>
+
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={guardandoPrecio || !editarPrecios}
+              >
+                {guardandoPrecio ? 'Guardando...' : 'Guardar precio'}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+</div>
   );
 }

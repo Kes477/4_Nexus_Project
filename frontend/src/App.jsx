@@ -73,7 +73,7 @@ import TecnicoSoporte from './pages/tecnico/TecnicoSoporte';
 // COMPONENTE PRINCIPAL
 function App() {
   const { cerrarSesion } = useSesion();
-  
+
   // --- LÓGICA DE DETECCIÓN DE RED ---
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
@@ -105,7 +105,7 @@ function App() {
       <Route path="/suscription" element={<Suscription />} />
       <Route path="/services" element={<Services />} />
       <Route path="/formulario-contacto" element={<FormularioContacto />} />
-   
+
 
       {/* SELECCIÓN DE PANEL (PROTEGIDA) */}
       <Route
@@ -134,7 +134,7 @@ function App() {
           <Route path="carrito" element={<ClienteCarrito />} />
           <Route path="checkout" element={<ClienteCheckout />} />
           <Route path="pedidos" element={<ClientePedidos />} />
-          
+
         </Route>
       </Route>
 
@@ -191,7 +191,7 @@ function App() {
           <Route
             path="precios"
             element={
-              <RutaProtegida rol="admin">
+              <RutaProtegida permiso={PERMISOS.CONSULTAR_PRODUCTOS}>
                 <AdminPrecios />
               </RutaProtegida>
             }
@@ -199,7 +199,7 @@ function App() {
           <Route
             path="historial"
             element={
-              <RutaProtegida rol="admin">
+              <RutaProtegida permiso={PERMISOS.CONSULTAR_HISTORIAL}>
                 <AdminHistorial />
               </RutaProtegida>
             }
@@ -256,14 +256,14 @@ function App() {
             <Route
             path="reportes"
             element={
-              <RutaProtegida rol="admin">
+              <RutaProtegida permiso={PERMISOS.CONSULTAR_REPORTES}>
                 <AdminReportes />
               </RutaProtegida>
             }
           />
         </Route>
       </Route>
-        
+
 
 
       {/* RUTAS PRIVADAS DEL PILOTO */}

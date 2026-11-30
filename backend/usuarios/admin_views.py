@@ -1,4 +1,4 @@
-﻿import csv
+import csv
 from io import StringIO
 
 from django.db.models import Q
@@ -8,7 +8,7 @@ from django.http import HttpResponse
 
 from rest_framework import viewsets, generics, status
 from rest_framework.filters import SearchFilter, OrderingFilter
-from rest_framework.permissions import IsAdminUser
+from rest_framework.permissions import IsAdminUser, BasePermission
 from rest_framework.response import Response
 
 from .models import Usuario, SolicitudPiloto, Piloto
@@ -54,17 +54,38 @@ class UsuarioAdminViewSet(viewsets.ReadOnlyModelViewSet):
         return queryset.distinct()
 
 
+class PuedeConsultarSolicitudesPiloto(BasePermission):
+    def has_permission(self, request, view):
+        usuario = request.user
+        return bool(
+            usuario.is_authenticated
+            and usuario.is_active
+            and usuario.has_perm("usuarios.view_solicitudpiloto")
+        )
+
+
+class PuedeAprobarSolicitudesPiloto(PuedeConsultarSolicitudesPiloto):
+    def has_permission(self, request, view):
+        return (
+            super().has_permission(request, view)
+            and request.user.has_perm("usuarios.aprobar_solicitud_piloto")
+        )
+
+
 class SolicitudPilotoListAPIView(generics.ListAPIView):
     serializer_class = SolicitudPilotoSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [PuedeConsultarSolicitudesPiloto]
 
     def get_queryset(self):
         return SolicitudPiloto.objects.filter(revisada=False).order_by('-fecha_solicitud')
 
 
 class AprobarSolicitudPilotoView(generics.UpdateAPIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [PuedeAprobarSolicitudesPiloto]
     queryset = SolicitudPiloto.objects.all()
+
+    def get_queryset(self):
+        return SolicitudPiloto.objects.select_for_update()
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
@@ -103,8 +124,26 @@ class AprobarSolicitudPilotoView(generics.UpdateAPIView):
         )
 
 
+class PuedeConsultarHistorial(BasePermission):
+    def has_permission(self, request, view):
+        usuario = request.user
+        return bool(
+            usuario.is_authenticated
+            and usuario.is_active
+            and usuario.has_perm("usuarios.consultar_historial")
+        )
+
+
+class PuedeExportarHistorial(PuedeConsultarHistorial):
+    def has_permission(self, request, view):
+        return (
+            super().has_permission(request, view)
+            and request.user.has_perm("usuarios.exportar_historial")
+        )
+
+
 class AdminHistorialView(generics.GenericAPIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [PuedeConsultarHistorial]
 
     def get(self, request, *args, **kwargs):
         filtro = request.query_params.get('estado', 'all')
@@ -117,7 +156,7 @@ class AdminHistorialView(generics.GenericAPIView):
 
 
 class AdminHistorialExportarCSVView(generics.GenericAPIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [PuedeExportarHistorial]
 
     def get(self, request, *args, **kwargs):
         filtro = request.query_params.get('estado', 'all')
@@ -154,7 +193,7 @@ class AdminHistorialExportarCSVView(generics.GenericAPIView):
 
 
 class AdminHistorialExportarPDFView(generics.GenericAPIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [PuedeExportarHistorial]
 
     def get(self, request, *args, **kwargs):
         filtro = request.query_params.get('estado', 'all')

@@ -41,9 +41,10 @@ class PoliticaTecnicoAsignado(AutorizarCambioEstado):
 class PoliticaPermisoAdministrativo(AutorizarCambioEstado):
 
     def autorizar(self, usuario, orden):
-        if not usuario.has_perm(
-            "reparaciones.change_ordenservicio"
-        ):
+        if not usuario.has_perms((
+            "reparaciones.view_ordenservicio",
+            "reparaciones.gestionar_estado_orden",
+        )):
             raise PermissionDenied(
                 "No tiene permiso para cerrar órdenes."
             )

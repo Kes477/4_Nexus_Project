@@ -199,8 +199,13 @@ export default function AdminReparaciones() {
 
   const { tienePermiso } = useSesion();
 
-  const puedeEditarOrden =
-    tienePermiso(PERMISOS.EDITAR_REPARACIONES);
+  const puedeAsignarTecnico =
+    tienePermiso(PERMISOS.CONSULTAR_REPARACIONES) &&
+    tienePermiso(PERMISOS.ASIGNAR_TECNICOS);
+
+  const puedeCerrarOrden =
+    tienePermiso(PERMISOS.CONSULTAR_REPARACIONES) &&
+    tienePermiso(PERMISOS.GESTIONAR_ESTADOS_REPARACION);
 
   const [ordenes, setOrdenes] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -646,7 +651,7 @@ export default function AdminReparaciones() {
 
               {/* HU-014: ASIGNACION DE TECNICOS */}
 
-              {puedeEditarOrden && (
+              {puedeAsignarTecnico && (
 <fieldset
                 disabled={cerrandoOrden}
                 style={{
@@ -667,7 +672,7 @@ export default function AdminReparaciones() {
 
               {/* CIERRE ADMINISTRATIVO */}
 
-              {puedeEditarOrden && (
+              {puedeCerrarOrden && (
 <CerrarOrdenServicio
                 key={`${ordenSeleccionada.id}-${ordenSeleccionada.estado}`}
                 orden={ordenSeleccionada}
