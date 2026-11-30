@@ -8,5 +8,10 @@ BD: PostgreSQL
 En el Archivo db lo utilizamos para documentación ya que las tablas se crean con migrate
 
 Manual de Desarrollador:
+https://drive.google.com/file/d/1QIBNb9EbLeZua9bVkTKbBc27eqD60IiX/view?usp=sharing
 
-https://unahhn-my.sharepoint.com/:w:/r/personal/kevin_sanchez_unah_hn/_layouts/15/Doc.aspx?sourcedoc=%7BFCF9469A-1B9A-4A5D-A315-72BBD06E5C72%7D&file=Manual%20de%20Desarollador%20para%20el%20Sistema%204%20Nexus.docx&action=default&mobileredirect=true&wdPreviousSession=2750b805-9a01-457c-b233-3edf1771f425&wdPreviousSessionSrc=AppHomeWeb
+Manual de Usuario:
+https://docs.google.com/document/d/1IQOYKIFSfVwNS8FcU1uNEkvZNBYw3hqoq8b-oYO5YR8/edit?usp=sharing
+
+Sprint Review y Sprint Retrospective:
+https://docs.google.com/document/d/125KjfEQP-Lhogs_O63Xg8bPmqIB0y7Nr/edit?usp=sharing&ouid=107193504190688238463&rtpof=true&sd=true
