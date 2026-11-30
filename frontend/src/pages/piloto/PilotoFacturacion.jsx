@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DollarSign, Clock, TrendingUp, FileText, Download } from 'lucide-react';
-import { Loader, Alert, Select, Tabs, Badge,Button } from '../../components/ui';
+import { Loader, Alert, Select, Tabs, Badge, Button } from '../../components/ui';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 const LOCALE = 'es-HN';
@@ -12,6 +12,27 @@ const PERIODOS = [
   { key: 'anual', label: 'Anual' },
 ];
 
+const KEYWORDS_TECNICO = [
+  'reparac',
+  'reparaci',
+  'mantenim',
+  'tecnico',
+  'técnico',
+  'diagnost',
+  'diagnóst',
+  'soldadur',
+  'calibraci',
+  'repuesto',
+];
+
+const esServicioDeVuelo = (registro) => {
+  const texto = [registro?.categoria, registro?.referencia]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return !KEYWORDS_TECNICO.some((kw) => texto.includes(kw));
+};
+
 const formatMoney = (n) =>
   new Intl.NumberFormat(LOCALE, {
     style: 'currency',
@@ -19,19 +40,25 @@ const formatMoney = (n) =>
     maximumFractionDigits: 2,
   }).format(Number(n) || 0);
 
+const parseLocalDate = (iso) => {
+  if (!iso) return null;
+  const soloFecha = String(iso).slice(0, 10);
+  const d = new Date(`${soloFecha}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
 const formatDate = (iso) => {
-  if (!iso) return '—';
-  const d = new Date(`${iso}T00:00:00`);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString(LOCALE, { day: '2-digit', month: 'short', year: 'numeric' });
+  const d = parseLocalDate(iso);
+  return d
+    ? d.toLocaleDateString(LOCALE, { day: '2-digit', month: 'short', year: 'numeric' })
+    : '—';
 };
 
 const formatHoras = (n) => `${(Number(n) || 0).toFixed(1)} h`;
 
 const formatCategoria = (cat) => {
-  if (cat === 'TODAS') return 'Todos los servicios';
-  return cat.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  if (!cat || cat === 'TODAS') return 'Todos los servicios';
+  return String(cat).replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
 };
 
 const rangoPeriodo = (key) => {
@@ -72,11 +99,11 @@ export default function PilotoFacturacion() {
         const token = localStorage.getItem('access_token');
         const res = await fetch(`${API_URL}/pilotos/misiones/facturacion/`, {
           headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
         });
-        
+
         if (!res.ok) {
           throw new Error(
             res.status === 403
@@ -84,12 +111,18 @@ export default function PilotoFacturacion() {
               : 'Error al cargar los datos de facturación.'
           );
         }
-        
+
         const data = await res.json();
         const lista = Array.isArray(data) ? data : data.results ?? [];
-        
+
         if (activo) {
-          setRegistros(lista.filter((r) => r.estado === 'COMPLETADA' || r.estado === undefined));
+          setRegistros(
+            lista.filter(
+              (r) =>
+                (r.estado === 'COMPLETADA' || r.estado === undefined) &&
+                esServicioDeVuelo(r)
+            )
+          );
         }
       } catch (err) {
         if (activo) setErrorMsg(err.message || 'No se pudo cargar la facturación.');
@@ -99,7 +132,9 @@ export default function PilotoFacturacion() {
     };
 
     fetchFacturacion();
-    return () => { activo = false; };
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const resumenTotal = useMemo(() => {
@@ -111,25 +146,45 @@ export default function PilotoFacturacion() {
   }, [registros]);
 
   const categoriasDisponibles = useMemo(() => {
-    const cats = new Set(registros.map(r => r.categoria));
+    const cats = new Set(registros.map((r) => r.categoria).filter(Boolean));
     return ['TODAS', ...Array.from(cats)];
   }, [registros]);
 
-  const registrosFiltrados = useMemo(() => {
+  const registrosPorPeriodo = useMemo(() => {
     const { desde, hasta } = rangoPeriodo(periodo);
-    return registros
-      .filter((r) => {
-        const f = new Date(`${r.fecha}T00:00:00`);
-        const matchPeriodo = f >= desde && f <= hasta;
-        const matchServicio = servicioActivo === 'TODAS' || r.categoria === servicioActivo;
-        return matchPeriodo && matchServicio;
-      })
-      .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-  }, [registros, periodo, servicioActivo]);
+    return registros.filter((r) => {
+      const f = parseLocalDate(r.fecha);
+      return f && f >= desde && f <= hasta;
+    });
+  }, [registros, periodo]);
+
+  const conteosPorCategoria = useMemo(() => {
+    const counts = { TODAS: registrosPorPeriodo.length };
+    for (const r of registrosPorPeriodo) {
+      if (r.categoria) {
+        counts[r.categoria] = (counts[r.categoria] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [registrosPorPeriodo]);
+
+  const tabLabels = useMemo(
+    () =>
+      categoriasDisponibles.map(
+        (cat) => `${formatCategoria(cat)} (${conteosPorCategoria[cat] || 0})`
+      ),
+    [categoriasDisponibles, conteosPorCategoria]
+  );
+
+  const registrosFiltrados = useMemo(() => {
+    return registrosPorPeriodo
+      .filter((r) => servicioActivo === 'TODAS' || r.categoria === servicioActivo)
+      .sort((a, b) => (parseLocalDate(b.fecha) || 0) - (parseLocalDate(a.fecha) || 0));
+  }, [registrosPorPeriodo, servicioActivo]);
 
   const totalPeriodo = useMemo(
     () => registrosFiltrados.reduce((s, r) => s + (Number(r.monto) || 0), 0),
-    [registrosFiltrados],
+    [registrosFiltrados]
   );
 
   const tabIndex = categoriasDisponibles.indexOf(servicioActivo);
@@ -153,7 +208,7 @@ export default function PilotoFacturacion() {
       const resp = await fetch(
         `${API_URL}/pilotos/misiones/facturacion/exportar-pdf/?${params.toString()}`,
         {
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
         }
       );
 
@@ -202,7 +257,6 @@ export default function PilotoFacturacion() {
   return (
     <div style={{ padding: '24px 20px', backgroundColor: 'var(--bg-color)', minHeight: '100vh', fontFamily: "'Roboto', sans-serif" }}>
       <div className="section-container" style={{ maxWidth: '1100px', margin: '0 auto' }}>
-      
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
           <div>
             <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>Facturación y Ganancias</h1>
@@ -266,21 +320,19 @@ export default function PilotoFacturacion() {
         </div>
 
         <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap', alignItems: 'center', backgroundColor: 'var(--white)', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--light-gray)' }}>
-          {categoriasDisponibles.length > 1 && (
-            <div style={{ flex: 1, minWidth: '200px' }}>
-              <Tabs
-                tabs={categoriasDisponibles.map(formatCategoria)}
-                activeTab={tabIndex !== -1 ? tabIndex : 0}
-                onChange={(index) => setServicioActivo(categoriasDisponibles[index])}
-              />
-            </div>
-          )}
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: categoriasDisponibles.length > 1 ? 'auto' : '0' }}>
+          <div style={{ flex: 1, minWidth: '200px' }}>
+            <Tabs
+              tabs={tabLabels}
+              activeTab={tabIndex !== -1 ? tabIndex : 0}
+              onChange={(index) => setServicioActivo(categoriasDisponibles[index])}
+            />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: 'auto' }}>
             <span style={{ fontWeight: '600', color: 'var(--text-light)', fontSize: '12px' }}>Periodo:</span>
             <div style={{ width: '150px' }}>
               <Select
-                options={PERIODOS.map(p => ({ value: p.key, label: p.label }))}
+                options={PERIODOS.map((p) => ({ value: p.key, label: p.label }))}
                 value={periodo}
                 onChange={(e) => setPeriodo(e.target.value)}
                 variant="dark"
@@ -306,6 +358,7 @@ export default function PilotoFacturacion() {
                 <thead>
                   <tr>
                     <th style={thStyle}>Fecha</th>
+                    <th style={thStyle}>Cliente</th>
                     <th style={thStyle}>Servicio</th>
                     <th style={{ ...thStyle, textAlign: 'right' }}>Horas</th>
                     <th style={{ ...thStyle, textAlign: 'right' }}>Monto</th>
@@ -314,8 +367,18 @@ export default function PilotoFacturacion() {
                 </thead>
                 <tbody>
                   {registrosFiltrados.map((r) => (
-                    <tr key={r.id} style={{ borderBottom: '1px solid var(--light-gray)', transition: 'background 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+                    <tr
+                      key={r.id}
+                      style={{ borderBottom: '1px solid var(--light-gray)', transition: 'background 0.2s' }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(4, 201, 166, 0.03)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
                       <td style={tdStyle}>{formatDate(r.fecha)}</td>
+                      <td style={tdStyle}>
+                        <span style={{ fontWeight: '600', color: 'var(--color-dark)' }}>
+                          {r.cliente || r.cliente_nombre || 'Sin especificar'}
+                        </span>
+                      </td>
                       <td style={tdStyle}>
                         <strong style={{ color: 'var(--color-dark)' }}>{formatCategoria(r.categoria)}</strong>
                       </td>
@@ -329,7 +392,7 @@ export default function PilotoFacturacion() {
                 </tbody>
                 <tfoot>
                   <tr style={{ backgroundColor: 'var(--bg-color)' }}>
-                    <td colSpan={3} style={{ padding: '16px', textAlign: 'right', fontWeight: '800', color: 'var(--color-dark)' }}>
+                    <td colSpan={4} style={{ padding: '16px', textAlign: 'right', fontWeight: '800', color: 'var(--color-dark)' }}>
                       Total del periodo
                     </td>
                     <td style={{ padding: '16px', textAlign: 'right', fontWeight: '900', color: 'var(--color-primary)', fontSize: '16px' }}>

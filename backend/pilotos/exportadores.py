@@ -13,7 +13,6 @@ from reportlab.platypus import (
 )
 from reportlab.graphics.shapes import Drawing, String
 
-# Paleta de colores corporativa
 COLOR_MARCA = colors.HexColor('#0E5E6F')
 COLOR_TEXTO = colors.HexColor('#334155')
 COLOR_SUAVE = colors.HexColor('#F8FAFC')
@@ -27,6 +26,8 @@ ESTADO_LABEL = {
 FILTRO_LABEL = {
     'todos': 'Todos', 'completados': 'Completados', 'en_proceso': 'En proceso',
     'alertas': 'Alertas', 'pendientes': 'Pendientes',
+    'EN_CURSO': 'En curso', 'ACEPTADA': 'Aceptada', 'PENDIENTE': 'Pendiente',
+    'COMPLETADA': 'Completada', 'RECHAZADA': 'Rechazada', 'CANCELADA': 'Cancelada',
 }
 
 PERIODO_LABEL = {
@@ -35,42 +36,54 @@ PERIODO_LABEL = {
 
 
 def _safe_str(valor, default='—'):
-    """Convierte cualquier valor a string de forma segura y escapa caracteres HTML."""
     if valor is None:
         return default
     return escape(str(valor).strip())
 
 
 def _fmt_fecha(fecha):
-    if not fecha: return '—'
-    if hasattr(fecha, 'strftime'): return fecha.strftime('%d/%m/%Y')
+    if not fecha:
+        return '—'
+    if hasattr(fecha, 'strftime'):
+        return fecha.strftime('%d/%m/%Y')
     return _safe_str(fecha)
 
 
 def _fmt_duracion(horas):
-    if horas is None: return '—'
-    try: h = float(horas)
-    except (TypeError, ValueError): return '—'
+    if horas is None:
+        return '—'
+    try:
+        h = float(horas)
+    except (TypeError, ValueError):
+        return '—'
     entero = int(h)
     minutos = round((h - entero) * 60)
-    if entero == 0: return f'{minutos} min'
-    if minutos == 0: return f'{entero} h'
+    if entero == 0:
+        return f'{minutos} min'
+    if minutos == 0:
+        return f'{entero} h'
     return f'{entero} h {minutos} min'
 
 
 def _fmt_horas_simple(n):
-    try: return f'{float(n or 0):.1f} h'
-    except (TypeError, ValueError): return '0.0 h'
+    try:
+        return f'{float(n or 0):.1f} h'
+    except (TypeError, ValueError):
+        return '0.0 h'
 
 
 def _fmt_money(n):
-    try: return f'L {float(n or 0):,.2f}'
-    except (TypeError, ValueError): return 'L 0.00'
+    try:
+        return f'L {float(n or 0):,.2f}'
+    except (TypeError, ValueError):
+        return 'L 0.00'
 
 
 def _fmt_categoria(cat):
-    if not cat: return '—'
-    if cat == 'TODAS': return 'Todos los servicios'
+    if not cat:
+        return '—'
+    if cat == 'TODAS':
+        return 'Todos los servicios'
     return _safe_str(cat).replace('_', ' ').title()
 
 
@@ -93,18 +106,16 @@ def _calcular_duracion(m):
 
 
 def _obtener_logo():
-    "Busca el logo. Si falla, dibuja el texto 4 NEXUS como respaldo."
     try:
         ruta_logo = os.path.join(settings.BASE_DIR, 'staticfiles', 'img', 'Logo_modo_claro.png')
         if not os.path.exists(ruta_logo):
             raise FileNotFoundError(f"No existe en: {ruta_logo}")
-        
+
         return Image(ruta_logo, width=40*mm, height=12*mm)
     except Exception as e:
         print(f"\n[!] ERROR LOGO: {e}")
         print("[!] Usando texto de respaldo en el encabezado.\n")
-        
-        # Dibujo vectorial de respaldo (evita conflictos en la tabla)
+
         d = Drawing(40*mm, 12*mm)
         s = String(0, 3*mm, "4 NEXUS", fontName="Helvetica-Bold", fontSize=16, fillColor=COLOR_MARCA)
         d.add(s)
@@ -137,7 +148,7 @@ def _construir_encabezado(logo, titulo_texto, subtitulo_lineas, est_titulo, est_
     texto_html = f"<font size='20' color='#0E5E6F'><b>{_safe_str(titulo_texto)}</b></font><br/><br/>"
     for linea in subtitulo_lineas:
         texto_html += f"<font size='9' color='#334155'>{linea}</font><br/>"
-    
+
     parrafo_derecha = Paragraph(texto_html, est_subtitulo)
 
     tabla_header = Table(
@@ -170,12 +181,12 @@ def generar_pdf_bitacora(piloto, misiones, filtro='todos', busqueda=''):
 
     logo = _obtener_logo()
     nombre_piloto = f'{piloto.usuario.first_name} {piloto.usuario.last_name}'.strip() or 'Piloto'
-    
+
     lineas_subtitulo = [
         f"<b>Piloto:</b> {_safe_str(nombre_piloto)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Licencia:</b> {_safe_str(piloto.numero_licencia_aeronautica or 'No registrada')}",
         f"<b>Generado:</b> {timezone.localtime().strftime('%d/%m/%Y %H:%M')} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Filtro:</b> {FILTRO_LABEL.get(filtro, filtro)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Búsqueda:</b> {_safe_str(busqueda or '(sin término)')}"
     ]
-    
+
     story.append(_construir_encabezado(logo, 'Bitácora de Vuelos', lineas_subtitulo, est_titulo, est_subtitulo))
     story.append(Spacer(1, 10))
 
@@ -192,13 +203,13 @@ def generar_pdf_bitacora(piloto, misiones, filtro='todos', busqueda=''):
             duracion = _calcular_duracion(m)
             cliente = _get_cliente(m)
             filas.append([
-                Paragraph(f'MIS-{str(m.id).zfill(4)}', celda), 
+                Paragraph(f'MIS-{str(m.id).zfill(4)}', celda),
                 Paragraph(_fmt_fecha(m.fecha_programada), celda),
-                Paragraph(_safe_str(m.ubicacion), celda), 
+                Paragraph(_safe_str(m.ubicacion), celda),
                 Paragraph(cliente, celda),
-                Paragraph(_fmt_categoria(m.categoria), celda), 
+                Paragraph(_fmt_categoria(m.categoria), celda),
                 Paragraph(_safe_str(m.dron_asignado), celda),
-                Paragraph(_fmt_duracion(duracion), celda), 
+                Paragraph(_fmt_duracion(duracion), celda),
                 Paragraph(ESTADO_LABEL.get(m.estado, _safe_str(m.estado, '—')), celda),
             ])
         except Exception as e:
@@ -236,27 +247,29 @@ def generar_pdf_facturacion(piloto, registros, periodo='mensual', categoria='TOD
 
     logo = _obtener_logo()
     nombre_piloto = f'{piloto.usuario.first_name} {piloto.usuario.last_name}'.strip() or 'Piloto'
-    
+
     lineas_subtitulo = [
         f"<b>Piloto:</b> {_safe_str(nombre_piloto)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Licencia:</b> {_safe_str(piloto.numero_licencia_aeronautica or 'No registrada')}",
         f"<b>Generado:</b> {timezone.localtime().strftime('%d/%m/%Y %H:%M')} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Periodo:</b> {PERIODO_LABEL.get(periodo, periodo)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Categoría:</b> {_fmt_categoria(categoria)}"
     ]
-    
+
     story.append(_construir_encabezado(logo, 'Facturación y Ganancias', lineas_subtitulo, est_titulo, est_subtitulo))
     story.append(Spacer(1, 10))
 
     encabezados = [
-        Paragraph('FECHA', celda_head), Paragraph('SERVICIO', celda_head),
-        Paragraph('HORAS', celda_head), Paragraph('MONTO', celda_head), Paragraph('ESTADO', celda_head),
+        Paragraph('FECHA', celda_head), Paragraph('CLIENTE', celda_head),
+        Paragraph('SERVICIO', celda_head), Paragraph('HORAS', celda_head),
+        Paragraph('MONTO', celda_head), Paragraph('ESTADO', celda_head),
     ]
 
     filas = [encabezados]
     for r in registros:
         try:
             filas.append([
-                Paragraph(_fmt_fecha(r.get('fecha')), celda), 
+                Paragraph(_fmt_fecha(r.get('fecha')), celda),
+                Paragraph(_safe_str(r.get('cliente') or r.get('cliente_nombre') or 'Sin especificar'), celda),
                 Paragraph(_fmt_categoria(r.get('categoria')), celda),
-                Paragraph(_fmt_horas_simple(r.get('horas')), celda), 
+                Paragraph(_fmt_horas_simple(r.get('horas')), celda),
                 Paragraph(_fmt_money(r.get('monto')), celda),
                 Paragraph(ESTADO_LABEL.get(r.get('estado'), _safe_str(r.get('estado'), '—')), celda),
             ])
@@ -264,10 +277,10 @@ def generar_pdf_facturacion(piloto, registros, periodo='mensual', categoria='TOD
             print(f"Error procesando fila de facturación: {e}")
             continue
 
-    tabla = Table(filas, repeatRows=1, colWidths=[35 * mm, 125 * mm, 35 * mm, 40 * mm, 32 * mm])
+    tabla = Table(filas, repeatRows=1, colWidths=[30 * mm, 65 * mm, 75 * mm, 30 * mm, 37 * mm, 30 * mm])
     tabla.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), COLOR_MARCA), ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-        ('ALIGN', (2, 0), (3, -1), 'RIGHT'), ('ALIGN', (0, 0), (1, -1), 'LEFT'),
+        ('ALIGN', (3, 0), (4, -1), 'RIGHT'), ('ALIGN', (0, 0), (2, -1), 'LEFT'),
         ('ALIGN', (-1, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'), ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, COLOR_SUAVE]),
         ('LINEBELOW', (0, 0), (-1, -1), 0.5, COLOR_LINEA), ('LINEBELOW', (0, 0), (-1, 0), 1.5, COLOR_MARCA),

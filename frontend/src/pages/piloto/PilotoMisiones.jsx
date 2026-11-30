@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plane, Droplets, Eye, Camera, Target, Plus } from 'lucide-react';
 import { getMisiones, cambiarEstadoMision } from '../../api/pilotoService';
@@ -8,11 +8,11 @@ import { MisionCard } from '../../components/domain/MisionCard';
 
 const getCategoryStyle = (categoria) => {
     const cat = categoria?.toLowerCase() || '';
-    if (cat.includes('fumig') || cat.includes('agri')) 
+    if (cat.includes('fumig') || cat.includes('agri'))
         return { icon: <Droplets size={20} strokeWidth={2.5} />, color: 'var(--color-info)', bg: 'rgba(45, 210, 246, 0.1)' };
-    if (cat.includes('monitoreo') || cat.includes('vigil')) 
+    if (cat.includes('monitoreo') || cat.includes('vigil'))
         return { icon: <Eye size={20} strokeWidth={2.5} />, color: 'var(--color-primary)', bg: 'rgba(4, 201, 166, 0.1)' };
-    if (cat.includes('foto') || cat.includes('cam') || cat.includes('mapeo')) 
+    if (cat.includes('foto') || cat.includes('cam') || cat.includes('mapeo'))
         return { icon: <Camera size={20} strokeWidth={2.5} />, color: 'var(--color-warning)', bg: 'rgba(241, 190, 38, 0.1)' };
     return { icon: <Target size={20} strokeWidth={2.5} />, color: 'var(--color-primary)', bg: 'rgba(4, 201, 166, 0.1)' };
 };
@@ -34,7 +34,7 @@ export default function PilotoMisiones() {
     const [misiones, setMisiones] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [errorMsg, setErrorMsg] = useState(null);
-    
+
     const [searchTerm, setSearchTerm] = useState("");
     const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
     const [filtroEstado, setFiltroEstado] = useState("TODOS");
@@ -43,11 +43,12 @@ export default function PilotoMisiones() {
     const misionIdParam = searchParams.get('id');
     const [highlightedId, setHighlightedId] = useState(null);
     const scrollTargetRef = useRef(null);
+    const misionesRef = useRef(misiones);
 
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
     const [createError, setCreateError] = useState(null);
-    
+
     const [direcciones, setDirecciones] = useState([]);
     const [manualLocation, setManualLocation] = useState(false);
 
@@ -64,13 +65,17 @@ export default function PilotoMisiones() {
 
     const estadosDisponibles = ['PENDIENTE', 'ACEPTADA', 'EN_CURSO', 'COMPLETADA', 'RECHAZADA', 'CANCELADA'];
 
-    const fetchAllMisiones = async () => {
+    const fetchAllMisiones = useCallback(async () => {
         const [personal, terceros] = await Promise.all([
             getMisiones('PERSONAL'),
             getMisiones('TERCEROS')
         ]);
         return [...personal, ...terceros];
-    };
+    }, []);
+
+    useEffect(() => {
+        misionesRef.current = misiones;
+    }, [misiones]);
 
     useEffect(() => {
         let activo = true;
@@ -92,10 +97,10 @@ export default function PilotoMisiones() {
                 const data = await fetchAllMisiones();
                 if (isMounted) {
                     setMisiones(data);
-                    
+
                     const hasPersonal = data.some(m => m.tipo_mision === 'PERSONAL');
                     const hasTerceros = data.some(m => m.tipo_mision === 'TERCEROS');
-                    
+
                     if (!hasPersonal && hasTerceros) {
                         setMainMode('TERCEROS');
                     } else {
@@ -110,38 +115,48 @@ export default function PilotoMisiones() {
         };
         initFetch();
         return () => { isMounted = false; };
-    }, []);
+    }, [fetchAllMisiones]);
 
     useEffect(() => {
-        if (!cargando && misionIdParam && misiones.length > 0) {
-            const found = misiones.find(m => String(m.id) === String(misionIdParam));
-            
-            if (found) {
-                const timer = setTimeout(() => {
-                    if (found.tipo_mision === 'TERCEROS') {
-                        setMainMode('TERCEROS');
-                    } else {
-                        setMainMode('PERSONAL');
-                    }
+        if (cargando) return;
+        const interval = setInterval(async () => {
+            if (document.visibilityState !== 'visible') return;
+            try {
+                const data = await fetchAllMisiones();
+                setMisiones(data);
+            } catch { /* empty */ }
+        }, 20000);
+        return () => clearInterval(interval);
+    }, [cargando, fetchAllMisiones]);
 
-                    setHighlightedId(misionIdParam);
-                    
-                    if (scrollTargetRef.current) {
-                        scrollTargetRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
-                }, 100);
+    useEffect(() => {
+        if (cargando || !misionIdParam) return;
+        const found = misionesRef.current.find(m => String(m.id) === String(misionIdParam));
+        if (!found) return;
 
-                const clearHighlight = setTimeout(() => {
-                    setHighlightedId(null);
-                }, 4000);
-
-                return () => {
-                    clearTimeout(timer);
-                    clearTimeout(clearHighlight);
-                };
+        const timer = setTimeout(() => {
+            if (found.tipo_mision === 'TERCEROS') {
+                setMainMode('TERCEROS');
+            } else {
+                setMainMode('PERSONAL');
             }
-        }
-    }, [cargando, misionIdParam, misiones]);
+
+            setHighlightedId(misionIdParam);
+
+            if (scrollTargetRef.current) {
+                scrollTargetRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 100);
+
+        const clearHighlight = setTimeout(() => {
+            setHighlightedId(null);
+        }, 4000);
+
+        return () => {
+            clearTimeout(timer);
+            clearTimeout(clearHighlight);
+        };
+    }, [cargando, misionIdParam]);
 
     const handleCambiarEstado = async (id, nuevoEstado) => {
         setErrorMsg(null);
@@ -149,7 +164,7 @@ export default function PilotoMisiones() {
             await cambiarEstadoMision(id, nuevoEstado);
             const data = await fetchAllMisiones();
             setMisiones(data);
-            
+
             if (['COMPLETADA', 'RECHAZADA', 'CANCELADA'].includes(nuevoEstado)) {
                 setMisionesRecienTerminadas(prev => new Set(prev).add(id));
             }
@@ -172,7 +187,7 @@ export default function PilotoMisiones() {
         try {
             const token = localStorage.getItem('access_token');
             const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-            
+
             const response = await fetch(`${API_URL}/pilotos/misiones/${id}/`, {
                 method: 'PATCH',
                 headers: {
@@ -241,11 +256,11 @@ export default function PilotoMisiones() {
     const misionesBase = misiones.filter(m => m.tipo_mision === mainMode);
 
     const categoriasUnicas = [...new Set(misionesBase.map(m => m.categoria).filter(Boolean))];
-    
+
     const resumenCategorias = categoriasUnicas.map(cat => {
         const misionesCat = misionesBase.filter(m => m.categoria === cat);
         const total = misionesCat.length;
-        
+
         const desgloseEstados = estadosDisponibles.reduce((acc, est) => {
             const count = misionesCat.filter(m => m.estado === est).length;
             if (count > 0) acc[est] = count;
@@ -268,9 +283,9 @@ export default function PilotoMisiones() {
 
     const categoriasGlobales = [...new Set(misiones.map(m => m.categoria).filter(Boolean))];
     const opcionesCategoriaModal = categoriasGlobales.length > 0
-        ? categoriasGlobales.map(cat => ({ 
-            value: cat, 
-            label: cat.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) 
+        ? categoriasGlobales.map(cat => ({
+            value: cat,
+            label: cat.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
           }))
         : [
             { value: 'fotografia', label: 'Fotografía' },
@@ -283,11 +298,11 @@ export default function PilotoMisiones() {
     const misionesFiltradas = misionesBase.filter(mision => {
         const esActiva = ['PENDIENTE', 'ACEPTADA', 'EN_CURSO'].includes(mision.estado);
         const esTerminalReciente = ['COMPLETADA', 'RECHAZADA', 'CANCELADA'].includes(mision.estado) && misionesRecienTerminadas.has(mision.id);
-        
+
         if (!esActiva && !esTerminalReciente) return false;
 
         const searchLower = searchTerm.toLowerCase();
-        const matchSearch = 
+        const matchSearch =
             (mision.cliente_nombre?.toLowerCase().includes(searchLower) || false) ||
             (mision.identificador?.toLowerCase().includes(searchLower) || false) ||
             (mision.id?.toString().toLowerCase().includes(searchLower) || false);
@@ -301,7 +316,7 @@ export default function PilotoMisiones() {
     return (
         <div style={{ padding: '24px 20px', backgroundColor: 'var(--bg-color)', minHeight: '100vh' }}>
             <div className="section-container" style={{ maxWidth: '1200px', margin: '0 auto' }}>
-                
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
                     <div>
                         <h1 style={{ margin: 0, fontSize: '22px', color: 'var(--color-dark)', fontWeight: '800' }}>Misiones Asignadas</h1>
@@ -323,15 +338,15 @@ export default function PilotoMisiones() {
                 )}
 
                 <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap', alignItems: 'center', backgroundColor: 'var(--white)', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--light-gray)' }}>
-                    <Tabs 
-                        tabs={['Uso Personal', 'Servicios a Terceros']} 
-                        activeTab={mainMode === 'PERSONAL' ? 0 : 1} 
+                    <Tabs
+                        tabs={['Uso Personal', 'Servicios a Terceros']}
+                        activeTab={mainMode === 'PERSONAL' ? 0 : 1}
                         onChange={(index) => {
                             setMainMode(index === 0 ? 'PERSONAL' : 'TERCEROS');
                             setSearchTerm('');
                             setFiltroCategoria('TODAS');
                             setFiltroEstado('TODOS');
-                        }} 
+                        }}
                     />
                     <div style={{ flex: 1, minWidth: '200px', marginLeft: 'auto' }}>
                         <SearchBar placeholder="Buscar por cliente o ID..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
@@ -360,11 +375,11 @@ export default function PilotoMisiones() {
                             const isHighlighted = highlightedId === String(mision.id);
                             return (
                                 <div key={mision.id} ref={isHighlighted ? scrollTargetRef : null} style={{ transition: 'all 0.4s ease', borderRadius: '10px', border: isHighlighted ? '2px solid var(--color-primary)' : '2px solid transparent', boxShadow: isHighlighted ? '0 0 0 2px rgba(4, 201, 166, 0.2)' : 'none' }}>
-                                    <MisionCard 
-                                        mision={mision} 
+                                    <MisionCard
+                                        mision={mision}
                                         onStatusChange={handleCambiarEstado}
                                         onEdit={handleEditarMision}
-                                        isPersonal={mainMode === 'PERSONAL'} 
+                                        isPersonal={mainMode === 'PERSONAL'}
                                         onDismiss={handleDismiss}
                                     />
                                 </div>
@@ -378,7 +393,7 @@ export default function PilotoMisiones() {
                         <h3 style={{ color: 'var(--color-dark)', fontSize: '16px', fontWeight: '700', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             Resumen de Carga por Categoría
                         </h3>
-                        
+
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
                             {resumenCategorias.map(({ categoria, total, desgloseEstados, icon, color, bg }) => (
                                 <div key={categoria} style={{ background: 'var(--white)', borderRadius: '10px', padding: '16px', border: '1px solid var(--light-gray)', display: 'flex', flexDirection: 'column', gap: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
@@ -410,7 +425,7 @@ export default function PilotoMisiones() {
             <Modal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} title="Crear Misión Personal">
                 <form onSubmit={handleCreateMission} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     {createError && <Alert type="danger" title="Error" message={createError} onClose={() => setCreateError(null)} />}
-                    
+
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                         <div>
                             <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '6px' }}>Categoría</label>
@@ -421,7 +436,7 @@ export default function PilotoMisiones() {
                             <Input required type="date" value={createForm.fecha_programada} onChange={e => setCreateForm({ ...createForm, fecha_programada: e.target.value })} />
                         </div>
                     </div>
-                    
+
                     <div style={{ width: '100%' }}>
                         <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', color: 'var(--text-light)', marginBottom: '6px' }}>Ubicación</label>
                         {direcciones.length > 0 && !manualLocation ? (
