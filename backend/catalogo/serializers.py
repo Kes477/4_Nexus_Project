@@ -1,4 +1,7 @@
+from decimal import Decimal
+from django.db import transaction
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from .models import (
     Articulo, AtributoVariante, Categoria, ImagenProducto,
     Producto, Variante, Resenia, Suscripcion, EspecificacionProducto
@@ -116,6 +119,21 @@ class ReseniaSerializer(serializers.ModelSerializer):
 
         return attrs
 
+class PrecioVarianteSerializer(serializers.Serializer):
+    precio = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=Decimal('0.01')
+    )
+
+    def validate(self, attrs):
+        if set(self.initial_data.keys()) != {'precio'}:
+            raise serializers.ValidationError(
+                'Solo se permite modificar el precio.'
+            )
+        return attrs
+
+
 class VarianteAdminSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(required=False)
     sku = serializers.CharField(max_length=50)
@@ -148,6 +166,63 @@ class ProductoAdminSerializer(serializers.ModelSerializer):
         ]
 
     def validate_variantes(self, value):
+        request = self.context.get('request')
+
+        if self.instance is not None:
+            actuales = {
+                v.pk: v
+                for v in self.instance.variantes.all()
+            }
+
+            ids = [
+                v['id'] for v in value
+                if v.get('id') is not None
+            ]
+
+            if len(ids) != len(set(ids)):
+                raise serializers.ValidationError(
+                    'Existen variantes duplicadas.'
+                )
+
+            if any(pk not in actuales for pk in ids):
+                raise serializers.ValidationError(
+                    'Una variante no pertenece al producto.'
+                )
+
+            for var in value:
+                if 'sku' not in var or 'precio' not in var:
+                    raise serializers.ValidationError(
+                        'Cada variante requiere SKU y precio.'
+                    )
+
+            cambio_economico = (
+                set(ids) != set(actuales)
+                or len(value) != len(actuales)
+                or any(
+                    var.get('id') not in actuales
+                    or var['precio'] != actuales[var['id']].precio
+                    for var in value
+                )
+            )
+
+            autorizado = (
+                request is not None
+                and request.user.has_perm(
+                    'catalogo.change_precio_variante'
+                )
+            )
+
+            if cambio_economico and not autorizado:
+                raise PermissionDenied(
+                    'No tienes permiso para modificar precios '
+                    'ni agregar o retirar variantes.'
+                )
+
+        elif any(v.get('id') is not None for v in value):
+            raise serializers.ValidationError(
+                'Un producto nuevo no admite variantes existentes.'
+            )
+
         skus_vistos = set()
         for var in value:
             sku = var.get('sku', '').strip()
@@ -208,6 +283,7 @@ class ProductoAdminSerializer(serializers.ModelSerializer):
                 for attr in atributos_data:
                     AtributoVariante.objects.create(variante=variante, **attr)
 
+    @transaction.atomic
     def create(self, validated_data):
         articulo_data = validated_data.pop('articulo', None)
         suscripcion_data = validated_data.pop('suscripcion', None)
@@ -219,7 +295,16 @@ class ProductoAdminSerializer(serializers.ModelSerializer):
         self._guardar_relaciones(producto, articulo_data, suscripcion_data, imagenes_data, especificaciones_data, variantes_data)
         return producto
 
+    @transaction.atomic
     def update(self, instance, validated_data):
+        instance = Producto.objects.select_for_update().get(
+            pk=instance.pk
+        )
+
+        if 'variantes' in validated_data:
+            self.instance = instance
+            self.validate_variantes(validated_data['variantes'])
+
         articulo_data = validated_data.pop('articulo', None)
         suscripcion_data = validated_data.pop('suscripcion', None)
         imagenes_data = validated_data.pop('imagenes', None)

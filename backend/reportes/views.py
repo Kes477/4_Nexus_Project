@@ -4,12 +4,12 @@ from rest_framework.views import APIView
 
 from .definiciones import REPORTES
 from .exportadores import nombre_archivo, obtener_exportador
-from .permisos import EsAdministrador
+from .permisos import PermisoReportes
 from .serializers import ParametrosReporteSerializer
 
 
 class ListaReportesView(APIView):
-    permission_classes = [EsAdministrador]
+    permission_classes = [PermisoReportes]
 
     def get(self, request):
         return Response([
@@ -19,7 +19,7 @@ class ListaReportesView(APIView):
 
 
 class ReporteView(APIView):
-    permission_classes = [EsAdministrador]
+    permission_classes = [PermisoReportes]
 
     def get(self, request, clave):
         clase = REPORTES.get(clave)

@@ -183,7 +183,7 @@ class PatronesAutorizacionTests(TestCase):
 
         usuario = Mock()
 
-        usuario.has_perm.return_value = False
+        usuario.has_perms.return_value = False
 
         politica = PoliticaPermisoAdministrativo()
 
@@ -193,9 +193,10 @@ class PatronesAutorizacionTests(TestCase):
                 None
             )
 
-        usuario.has_perm.assert_called_once_with(
-            "reparaciones.change_ordenservicio"
-        )
+        usuario.has_perms.assert_called_once_with((
+            "reparaciones.view_ordenservicio",
+            "reparaciones.gestionar_estado_orden",
+        ))
 
     # ======================================================
     # PRUEBA 7: ADMINISTRADOR CON PERMISO
@@ -212,7 +213,7 @@ class PatronesAutorizacionTests(TestCase):
 
         usuario = Mock()
 
-        usuario.has_perm.return_value = True
+        usuario.has_perms.return_value = True
 
         politica = PoliticaPermisoAdministrativo()
 
@@ -223,6 +224,7 @@ class PatronesAutorizacionTests(TestCase):
 
         self.assertIsNone(resultado)
 
-        usuario.has_perm.assert_called_once_with(
-            "reparaciones.change_ordenservicio"
-        )
+        usuario.has_perms.assert_called_once_with((
+            "reparaciones.view_ordenservicio",
+            "reparaciones.gestionar_estado_orden",
+        ))

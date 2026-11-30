@@ -55,6 +55,9 @@ class Mision(models.Model):
     fecha_cierre = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        permissions = [
+            ("gestionar_estado_mision", "Puede gestionar estados de misiones"),
+        ]
         ordering = ['-fecha_programada']
         verbose_name = 'Misión'
         verbose_name_plural = 'Misiones'

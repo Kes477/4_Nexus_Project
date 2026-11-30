@@ -223,6 +223,11 @@ class OrdenServicio(models.Model):
 
     class Meta:
         ordering = ['-fecha_recepcion']
+        permissions = [
+            ('asignar_tecnico', 'Puede asignar tecnicos'),
+            ('gestionar_estado_orden', 'Puede gestionar estados administrativos'),
+            ('cotizar_orden', 'Puede cotizar ordenes administrativamente'),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(costo__isnull=True) | models.Q(costo__gt=0),

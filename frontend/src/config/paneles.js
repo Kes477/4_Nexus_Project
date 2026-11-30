@@ -21,6 +21,9 @@ export function obtenerPaneles(usuario) {
         usuario.is_superuser === true;
 
     const destinosGestion = [
+        [PERMISOS.CONSULTAR_REPORTES, '/admin/reportes'],
+        [PERMISOS.CONSULTAR_HISTORIAL, '/admin/historial'],
+        [PERMISOS.CONSULTAR_PRODUCTOS, '/admin/precios'],
         [PERMISOS.CONSULTAR_EXISTENCIAS, '/admin/inventario'],
         [PERMISOS.CONSULTAR_ALMACENES, '/admin/inventario'],
         [PERMISOS.CONSULTAR_MOVIMIENTOS, '/admin/inventario'],
