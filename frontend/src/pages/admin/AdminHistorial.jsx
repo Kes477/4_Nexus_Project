@@ -1,3 +1,5 @@
+import { PERMISOS } from '../../config/permisos';
+import { useSesion } from '../../hooks/useSesion';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, X, Download, FileText, Eye, Calendar, User, ShieldAlert, Layers, Shield, Activity, } from 'lucide-react';
 
@@ -133,6 +135,9 @@ function DetalleParrafo({ texto }) {
 }
 
 export default function AdminHistorial() {
+    const { tienePermiso } = useSesion();
+    const puedeExportar = tienePermiso(PERMISOS.EXPORTAR_HISTORIAL);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedLog, setSelectedLog] = useState(null);
@@ -242,6 +247,7 @@ export default function AdminHistorial() {
   };
 
   const exportar = async (formato) => {
+        if (!puedeExportar) return;
     if (filteredLogs.length === 0) {
       setErrorMsg('No hay registros para exportar con los filtros actuales.');
       return;
@@ -350,7 +356,7 @@ export default function AdminHistorial() {
               variant="primary"
               size="sm"
               onClick={() => exportar('csv')}
-              disabled={ocupado || filteredLogs.length === 0}
+              disabled={!puedeExportar || ocupado || filteredLogs.length === 0}
             >
               {formatoExportando === 'csv' ? (
                 <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -366,7 +372,7 @@ export default function AdminHistorial() {
               variant="primary"
               size="sm"
               onClick={() => exportar('pdf')}
-              disabled={ocupado || filteredLogs.length === 0}
+              disabled={!puedeExportar || ocupado || filteredLogs.length === 0}
             >
               {formatoExportando === 'pdf' ? (
                 <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -630,7 +636,7 @@ export default function AdminHistorial() {
                   />
                 )}
               </div>
-              
+
               <div style={{ gridColumn: 'span 2' }}>
                 {tieneDato(selectedLog.responsible) && (
                   <InfoCard

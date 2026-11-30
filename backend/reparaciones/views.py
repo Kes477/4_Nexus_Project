@@ -321,9 +321,10 @@ class OrdenServicioViewSet(
         Solo devuelve tecnicos con cuentas activas.
         """
 
-        if not request.user.has_perm(
-            "reparaciones.change_ordenservicio"
-        ):
+        if not request.user.has_perms((
+            "reparaciones.view_ordenservicio",
+            "reparaciones.asignar_tecnico",
+        )):
             raise PermissionDenied(
                 "No tiene permiso para consultar tecnicos."
             )
@@ -378,9 +379,10 @@ class OrdenServicioViewSet(
         # COMPROBAR PERMISOS
         # --------------------------------------------------
 
-        if not request.user.has_perm(
-            "reparaciones.change_ordenservicio"
-        ):
+        if not request.user.has_perms((
+            "reparaciones.view_ordenservicio",
+            "reparaciones.asignar_tecnico",
+        )):
             raise PermissionDenied(
                 "No tiene permiso para asignar técnicos."
             )
@@ -679,7 +681,10 @@ class OrdenServicioViewSet(
         # get_queryset: un técnico solo ve sus órdenes (otra orden → 404)
         orden = get_object_or_404(self.get_queryset(), pk=pk)
 
-        if not request.user.has_perm("reparaciones.change_ordenservicio"):
+        if not request.user.has_perms((
+            "reparaciones.view_ordenservicio",
+            "reparaciones.cotizar_orden",
+        )):
             PoliticaTecnicoAsignado().autorizar(request.user, orden)
 
         try:

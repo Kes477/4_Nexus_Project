@@ -11,7 +11,22 @@ class MisionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Mision
         fields = '__all__'
-        read_only_fields = ['id', 'piloto', 'estado', 'fecha_creacion', 'fecha_cierre']
+        read_only_fields = [
+            'id', 'piloto', 'estado',
+            'fecha_creacion', 'fecha_cierre',
+            'cliente_nombre', 'cliente_email',
+        ]
+
+    def validate(self, attrs):
+        if self.instance is not None:
+            if (
+                'tipo_mision' in attrs
+                and attrs['tipo_mision'] != self.instance.tipo_mision
+            ):
+                raise serializers.ValidationError({
+                    'tipo_mision': 'No se puede cambiar el tipo de una mision existente.'
+                })
+        return attrs
 
     def get_piloto_nombre(self, obj):
         if obj.piloto and obj.piloto.usuario:

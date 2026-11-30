@@ -2,6 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.urls import reverse
+from django.contrib.auth.models import Permission
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -16,7 +17,7 @@ from .definiciones import ReporteAlquileres, ReporteInventario, ReporteTaller, R
 
 
 class ReporteBaseTest(AlquilerBaseTest):
-  
+
     def setUp(self):
         super().setUp()
         self.compra = crear_pedido_con_precio(self.cliente, self.dron, Decimal('1000.00'))
@@ -26,8 +27,17 @@ class ReporteBaseTest(AlquilerBaseTest):
         pagar_pedido(self.alquiler.pedido, 'TARJETA', self.tarjeta('1111'))
 
         self.admin = self.crear_usuario('admin@nexus.com', '0801199900999')
-        self.admin.is_staff = True
+        self.admin.is_staff = False
         self.admin.save()
+        self.admin.user_permissions.add(
+            *Permission.objects.filter(
+                content_type__app_label="reportes",
+                codename__in=[
+                    "consultar_reportes",
+                    "exportar_reportes",
+                ],
+            )
+        )
 
         self.api = APIClient()
 

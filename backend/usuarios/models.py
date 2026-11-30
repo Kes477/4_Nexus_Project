@@ -32,6 +32,9 @@ class Usuario(AbstractUser):
 
     class Meta:
         permissions = [
+            ("aprobar_solicitud_piloto", "Puede aprobar solicitudes de pilotos"),
+            ("consultar_historial", "Puede consultar historial"),
+            ("exportar_historial", "Puede exportar historial"),
             (
                 "gestionar_estado_usuario",
                 "Puede gestionar estados de cuenta"
@@ -62,7 +65,7 @@ class Usuario(AbstractUser):
     estado_cuenta = models.CharField(
         max_length=1, choices=EstadoCuenta.choices, default=EstadoCuenta.ACTIVA
     )
-    
+
     foto_perfil = models.ImageField(upload_to='avatares/', null=True, blank=True)
 
     USERNAME_FIELD = 'email'

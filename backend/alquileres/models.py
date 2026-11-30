@@ -74,6 +74,10 @@ class Alquiler(models.Model):
     fecha_creacion = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        permissions = [
+            ("entregar_alquiler", "Puede entregar alquileres"),
+            ("recibir_alquiler", "Puede recibir alquileres"),
+        ]
         verbose_name = 'alquiler'
         verbose_name_plural = 'alquileres'
         ordering = ['-fecha_inicio']

@@ -124,6 +124,9 @@ class Variante(models.Model):
 
     class Meta:
         ordering = ['precio']
+        permissions = [
+            ('change_precio_variante', 'Puede modificar precios de variantes'),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=Q(precio__gt=0),
