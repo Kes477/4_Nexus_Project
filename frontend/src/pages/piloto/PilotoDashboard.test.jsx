@@ -32,7 +32,6 @@ vi.mock('recharts', () => {
     PolarRadiusAxis: Stub,
     XAxis: Stub,
     YAxis: Stub,
-    CartesianGrid: Stub,
     Tooltip: Stub,
     Legend: Stub,
   };
@@ -129,7 +128,7 @@ describe('PilotoDashboard', () => {
 
     // Verifica saludo personalizado y mensaje de actividad vacía
     expect(await screen.findByText('Bienvenido, Carlos Sosa')).toBeTruthy();
-    expect(screen.getByText('Aún no tienes actividad')).toBeTruthy();
+    expect(screen.getByText('Sin categorías de actividad en este modo')).toBeTruthy();
   });
 
   test('calcula KPIs personales solo con misiones completadas', async () => {
@@ -147,8 +146,8 @@ describe('PilotoDashboard', () => {
     expect(await screen.findByText('2.5 h')).toBeTruthy();
     expect(screen.getByText('120')).toBeTruthy();
     expect(screen.getByText('5.4 km')).toBeTruthy();
-    expect(screen.getByText('1')).toBeTruthy();
-    expect(screen.getByText('Análisis Global de Actividad')).toBeTruthy();
+    expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Volumen por Categoría')).toBeTruthy();
   });
 
   test('cambia a modo Servicios a Terceros y muestra métricas comerciales', async () => {
@@ -183,9 +182,9 @@ describe('PilotoDashboard', () => {
 
     // Verifica subtítulo comercial, ingresos totales, reputación y top clientes
     expect(
-      await screen.findByText('Resumen comercial de tus servicios.')
+      await screen.findByText('Resumen comercial de facturación, historial de calificaciones y clientes.')
     ).toBeTruthy();
-    expect(screen.getByText('L. 4,500')).toBeTruthy();
+    expect(screen.getAllByText('L. 4,500').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('4.9')).toBeTruthy();
     expect(screen.getByText('Top 5 Clientes')).toBeTruthy();
   });

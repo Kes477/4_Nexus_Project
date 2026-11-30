@@ -44,6 +44,11 @@ vi.mock('recharts', () => {
     Cell: Stub,
     AreaChart: Stub,
     Area: Stub,
+    RadarChart: Stub,
+    Radar: Stub,
+    PolarGrid: Stub,
+    PolarAngleAxis: Stub,
+    PolarRadiusAxis: Stub,
     XAxis: Stub,
     YAxis: Stub,
     CartesianGrid: Stub,
@@ -98,12 +103,15 @@ describe('ClienteDashboard', () => {
   });
 
   test('muestra estado vacío cuando el cliente no tiene servicios contratados', async () => {
-    // Simula respuestas vacías para catálogo y misiones
+    // Simula respuestas vacías para catálogo, misiones e historial
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       if (url.includes('/catalogo/productos/')) {
         return { ok: true, json: async () => [] };
       }
       if (url.includes('/pilotos/misiones/')) {
+        return { ok: true, json: async () => [] };
+      }
+      if (url.includes('/auth/historial-servicios/')) {
         return { ok: true, json: async () => [] };
       }
       return { ok: false };
@@ -113,7 +121,7 @@ describe('ClienteDashboard', () => {
 
     // Verifica saludo y estado vacío sin gráficas
     expect(await screen.findByText('Bienvenido, Carlos Sosa')).toBeTruthy();
-    expect(screen.getByText('No tienes servicios activos')).toBeTruthy();
+    expect(screen.getByText('Sin servicios activos')).toBeTruthy();
   });
 
   test('calcula métricas globales, inversión total y cambia pestañas de categoría', async () => {
@@ -125,6 +133,9 @@ describe('ClienteDashboard', () => {
       if (url.includes('/pilotos/misiones/')) {
         return { ok: true, json: async () => misionesClienteMock };
       }
+      if (url.includes('/auth/historial-servicios/')) {
+        return { ok: true, json: async () => [] };
+      }
       return { ok: false };
     });
 
@@ -132,10 +143,10 @@ describe('ClienteDashboard', () => {
 
     // Verifica los indicadores principales y pestañas de categorías únicas
     expect(await screen.findByText('Total Servicios')).toBeTruthy();
-    expect(screen.getByText('3')).toBeTruthy();
-    expect(screen.getByText('1')).toBeTruthy();
-    expect(screen.getByText('2')).toBeTruthy();
-    expect(screen.getByText(/L 12,000/)).toBeTruthy();
+    expect(screen.getAllByText('3').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('2').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/L 12,000/).length).toBeGreaterThanOrEqual(1);
 
     const tabTopografia = screen.getByRole('button', { name: 'Topografía' });
     fireEvent.click(tabTopografia);
@@ -150,19 +161,22 @@ describe('ClienteDashboard', () => {
       if (url.includes('/pilotos/misiones/')) {
         return { ok: true, json: async () => misionesClienteMock };
       }
+      if (url.includes('/auth/historial-servicios/')) {
+        return { ok: true, json: async () => [] };
+      }
       return { ok: false };
     });
 
     render(<ClienteDashboard />);
-    expect(await screen.findByText('Historial Mensual')).toBeTruthy();
-    expect(screen.getByText('Inversión Mensual')).toBeTruthy();
+    expect((await screen.findAllByText('Historial Mensual')).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Inversión Mensual').length).toBeGreaterThanOrEqual(1);
 
     // Selecciona Día en el primer selector de periodo
     fireEvent.click(screen.getAllByRole('button', { name: 'Día' })[0]);
 
     await waitFor(() => {
-      expect(screen.getByText('Historial Diario')).toBeTruthy();
-      expect(screen.getByText('Inversión Diaria')).toBeTruthy();
+      expect(screen.getAllByText('Historial Diario').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Inversión Diaria').length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText('Últimos 14 días').length).toBeGreaterThanOrEqual(1);
     });
   });

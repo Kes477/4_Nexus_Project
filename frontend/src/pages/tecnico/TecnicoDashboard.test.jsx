@@ -25,6 +25,11 @@ vi.mock('recharts', () => {
     Cell: Stub,
     AreaChart: Stub,
     Area: Stub,
+    RadarChart: Stub,
+    Radar: Stub,
+    PolarGrid: Stub,
+    PolarAngleAxis: Stub,
+    PolarRadiusAxis: Stub,
     XAxis: Stub,
     YAxis: Stub,
     CartesianGrid: Stub,
@@ -92,7 +97,7 @@ describe('TecnicoDashboard', () => {
 
     // Verifica saludo personalizado y mensaje sin órdenes asignadas
     expect(await screen.findByText('Bienvenido, Carlos Sosa')).toBeTruthy();
-    expect(screen.getByText('No tienes órdenes asignadas')).toBeTruthy();
+    expect(screen.getByText('Sin órdenes asignadas')).toBeTruthy();
   });
 
   test('calcula métricas globales por estado y muestra secciones de análisis', async () => {
@@ -104,13 +109,13 @@ describe('TecnicoDashboard', () => {
 
     render(<TecnicoDashboard />);
 
-    // Verifica los valores de las 4 tarjetas de resumen
+    // Verifica los valores de las 4 tarjetas de resumen y secciones principales
     expect(await screen.findByText('Total Órdenes')).toBeTruthy();
-    expect(screen.getByText('4')).toBeTruthy();
-    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.getAllByText('4').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('2').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Análisis Global de Reparaciones')).toBeTruthy();
-    expect(screen.getByText('Historial de Actividad')).toBeTruthy();
+    expect(screen.getByText('Rendimiento y Tiempos')).toBeTruthy();
   });
 
   test('actualiza el subtítulo del historial al cambiar el selector de periodo', async () => {
@@ -121,13 +126,13 @@ describe('TecnicoDashboard', () => {
     });
 
     render(<TecnicoDashboard />);
-    expect(await screen.findByText('Últimos 6 meses')).toBeTruthy();
+    expect((await screen.findAllByText('Últimos 6 meses')).length).toBeGreaterThanOrEqual(1);
 
     // Cambia el periodo a Año y comprueba el nuevo subtítulo
-    fireEvent.click(screen.getByRole('button', { name: 'Año' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Año' })[0]);
 
     await waitFor(() => {
-      expect(screen.getByText('Últimos 5 años')).toBeTruthy();
+      expect(screen.getAllByText('Últimos 5 años').length).toBeGreaterThanOrEqual(1);
     });
   });
 });

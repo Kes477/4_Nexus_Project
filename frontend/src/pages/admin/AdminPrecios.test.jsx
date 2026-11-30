@@ -3,22 +3,20 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AdminPrecios from './AdminPrecios';
 import { useSesion } from '../../hooks/useSesion';
 
-// Simula el hook de sesión para evitar que useSesion() retorne null en CI
 vi.mock('../../hooks/useSesion', () => ({
   useSesion: vi.fn(),
 }));
 
-// Simula permisos de catálogo usados en AdminPrecios
 vi.mock('../../config/permisos', () => ({
   PERMISOS: {
     CONSULTAR_PRODUCTOS: 'CONSULTAR_PRODUCTOS',
     CREAR_PRODUCTOS: 'CREAR_PRODUCTOS',
     EDITAR_PRODUCTOS: 'EDITAR_PRODUCTOS',
     ELIMINAR_PRODUCTOS: 'ELIMINAR_PRODUCTOS',
+    EDITAR_PRECIOS: 'EDITAR_PRECIOS',
   },
 }));
 
-// Simula componentes UI compartidos para aislar la vista tabular y el modal
 vi.mock('../../components/ui', () => ({
   Button: ({ children, onClick, disabled, type = 'button', ...rest }) => (
     <button type={type} onClick={onClick} disabled={disabled} {...rest}>
@@ -136,7 +134,7 @@ function setupFetchMock({
 
   globalThis.fetch = vi.fn(async (url, opts = {}) => {
     const urlStr = String(url);
-    const method = opts.method || 'GET';
+    const method = (opts.method || 'GET').toUpperCase();
     llamadas.push({ url: urlStr, method, body: opts.body });
 
     if (
@@ -147,7 +145,7 @@ function setupFetchMock({
       return { ok: true, json: async () => estadoProductos };
     }
 
-    if (urlStr.includes('/catalogo/admin/categorias/') && method === 'GET') {
+    if (urlStr.includes('/catalogo/categorias/') && method === 'GET') {
       return { ok: true, json: async () => categorias };
     }
 
@@ -202,22 +200,18 @@ describe('AdminPrecios', () => {
 
     expect(screen.getByText('Cargando productos del catálogo...')).toBeTruthy();
 
-    // Por defecto muestra Artículos
     expect(await screen.findByText('Dron Agras T40')).toBeTruthy();
     expect(screen.queryByText('Plan Cuidado Mensual')).toBeNull();
     expect(screen.queryByText('Fumigación de Precisión')).toBeNull();
 
-    // Cambia a Suscripciones
     fireEvent.click(screen.getByRole('button', { name: 'Suscripciones' }));
     expect(await screen.findByText('Plan Cuidado Mensual')).toBeTruthy();
     expect(screen.queryByText('Dron Agras T40')).toBeNull();
 
-    // Cambia a Servicios
     fireEvent.click(screen.getByRole('button', { name: 'Servicios' }));
     expect(await screen.findByText('Fumigación de Precisión')).toBeTruthy();
     expect(screen.queryByText('Plan Cuidado Mensual')).toBeNull();
 
-    // Vuelve a Artículos y filtra por texto
     fireEvent.click(screen.getByRole('button', { name: 'Artículos' }));
     await screen.findByText('Dron Agras T40');
 
@@ -238,7 +232,6 @@ describe('AdminPrecios', () => {
 
     await screen.findByText('Dron Agras T40');
 
-    // Toggle destacado en el primer artículo
     const botonesDestacado = screen.getAllByTitle('Destacado');
     fireEvent.click(botonesDestacado[0]);
 
@@ -249,7 +242,6 @@ describe('AdminPrecios', () => {
       expect(JSON.parse(patchCall.body)).toEqual({ es_destacado: true });
     });
 
-    // Elimina el producto tras confirmar
     const botonesEliminar = screen.getAllByTitle('Eliminar producto');
     fireEvent.click(botonesEliminar[0]);
 
@@ -271,18 +263,18 @@ describe('AdminPrecios', () => {
     await screen.findByText('Dron Agras T40');
 
     fireEvent.click(screen.getByRole('button', { name: /Nuevo Producto/i }));
-    expect(screen.getByText('Crear Nuevo Producto')).toBeTruthy();
+    expect(await screen.findByText('Crear Nuevo Producto')).toBeTruthy();
 
-    // Intenta guardar sin nombre
     fireEvent.click(screen.getByRole('button', { name: 'Crear Producto' }));
     expect(
       await screen.findByText('El nombre del producto es obligatorio.')
     ).toBeTruthy();
 
-    // Llena nombre y crea el producto
-    const inputNombre = screen.getAllByRole('textbox').find((el) => el.required);
-    fireEvent.change(inputNombre, { target: { value: 'Dron Matrice 350' } });
+    const formulario = document.querySelector('form');
+    const inputNombre = formulario.querySelector('input[type="text"]');
+    expect(inputNombre).toBeTruthy();
 
+    fireEvent.change(inputNombre, { target: { value: 'Dron Matrice 350' } });
     fireEvent.click(screen.getByRole('button', { name: 'Crear Producto' }));
 
     await waitFor(() => {
